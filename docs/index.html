@@ -10,10 +10,10 @@
 <meta name="page-type" content="software">
 <meta name="theme-color" content="#0b111b">
 <title>GitHub Bot Store — Repository automation</title>
-<link rel="stylesheet" href="site.css?v=workbench">
+<link rel="stylesheet" href="site.css?v=starter-bots">
 </head>
 <body>
-<a class="skip-link" href="#gallery">Skip to the bot catalog</a>
+<a class="skip-link" href="#search">Skip to bot search</a>
 <nav class="site-nav" aria-label="Site navigation">
   <div class="container">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">&gt;_</span> GitHub Bot Store</a>
@@ -28,35 +28,35 @@
 <header class="landing">
   <div class="container landing-inner">
     <div class="landing-copy">
-      <h1 data-enter>Automate your <span>GitHub chores.</span></h1>
-      <p class="landing-summary" data-enter>Label pull requests, triage issues, and catch broken CI. Try a bot, then copy its workflow into your repo.</p>
-      <div class="cta-row" data-enter>
-        <a class="btn landing-primary" href="#gallery">Browse <span id="botcount">30</span> bots <span class="arrow" aria-hidden="true">↓</span></a>
+      <h1 data-enter>Catch broken <span>CI on main.</span></h1>
+      <p class="landing-summary">The watchdog opens a GitHub issue when your default branch fails CI. It links the failed run and closes the issue when CI recovers.</p>
+      <div class="cta-row">
+        <a class="btn landing-primary" href="#gallery">Find a bot <span class="arrow" aria-hidden="true">↓</span></a>
       </div>
-      <p class="landing-kicker" data-enter>Open source. Runs in GitHub Actions or on your own server.</p>
+      <p class="landing-kicker">Add a workflow to your repo. GitHub Actions runs the bot on an event or schedule.</p>
     </div>
-    <section class="landing-stage" id="demo" aria-labelledby="demo-title" data-enter>
+    <section class="landing-stage" id="demo" aria-labelledby="demo-title">
       <div class="demo-wrap" data-moment="bot-example">
         <div class="demo-bar">
           <h2 id="demo-title">Bot sandbox</h2>
           <span class="demo-kind">Example run</span>
         </div>
         <div class="demo-choices" role="group" aria-label="Example to try">
-          <button type="button" data-example="pr" aria-pressed="true">Large pull request</button>
-          <button type="button" data-example="issue" aria-pressed="false">Bug report</button>
-          <button type="button" data-example="ci" aria-pressed="false">Broken CI</button>
+          <button type="button" data-example="ci" aria-pressed="true">Broken CI</button>
+          <button type="button" data-example="issue" aria-pressed="false">Duplicate issue</button>
+          <button type="button" data-example="review" aria-pressed="false">Waiting review</button>
         </div>
         <div class="demo-story" aria-live="polite">
           <div class="gh-issue">
-            <p class="ghi-num" id="example-event">Pull request #128</p>
-            <p class="ghi-head" id="example-title">Add bulk CSV export</p>
-            <p class="ghi-body" id="example-detail">8 files changed · 1,280 lines added and removed</p>
+            <p class="ghi-num" id="example-event">Workflow run #91</p>
+            <p class="ghi-head" id="example-title">CI failed on the default branch</p>
+            <p class="ghi-body" id="example-detail">The test job failed after a push to main.</p>
           </div>
           <div class="demo-feed">
             <span class="demoji" aria-hidden="true">↳</span>
             <div>
-              <p class="demo-outcome"><span id="example-action">Applied label</span> <span class="dlabel" id="example-label">size/XL</span></p>
-              <p class="dbotname" id="example-bot">pr-size-labeler</p>
+              <p class="demo-outcome"><span id="example-action">Opened an issue</span> <span class="dlabel" id="example-label">Links to run #91</span></p>
+              <p class="dbotname" id="example-bot">default-branch-ci-watchdog</p>
             </div>
           </div>
         </div>
@@ -69,7 +69,7 @@
 </header>
 
 <main class="container">
-  <section class="catalog" id="gallery" aria-labelledby="catalog-title" tabindex="-1">
+  <section class="catalog" id="gallery" aria-labelledby="catalog-title">
     <header class="browse-head">
       <h2 class="section" id="catalog-title">What do you want to automate?</h2>
     </header>
@@ -104,7 +104,10 @@
         <nav class="catnav" id="catnav" aria-labelledby="category-title"></nav>
       </div>
       <div class="catalog-results">
-        <p class="result-count" id="result-count" role="status"></p>
+        <div class="results-heading">
+          <p class="result-count" id="result-count" role="status"></p>
+          <button class="btn" id="catalog-toggle" type="button" aria-controls="sections" hidden>Show all bots</button>
+        </div>
         <div id="sections"></div>
         <div class="empty" id="empty" hidden>
           <p>No bots match the current search and filters.</p>
@@ -183,7 +186,7 @@ const BOTS = [
     notes: ["Configure path prefixes in reviewers.json", "Never assigns the PR author"],
     ghEvents: ["pull_request"], actionsPerms: {"contents": "read", "pull-requests": "write"}, requiredEnv: [] },
   { name: "duplicate-issue-hunter", emoji: "🔍", type: "webhook", port: 8107, accent: "#f85149",
-    desc: "When a new issue comes in, this bot searches existing ones and comments if it finds likely duplicates. Saves maintainers from answering the same bug report five times.", category: "Issues", title: "Spots duplicate reports",
+    desc: "Comments on new issues with links to similar reports so maintainers can decide whether to close a duplicate.", category: "Issues", title: "Finds possible duplicate issues",
     events: "Issues", perms: "issues: write",
     notes: ["Only fires on 2+ keyword overlap — vague issues stay quiet"],
     ghEvents: ["issues"], actionsPerms: {"issues": "write"}, requiredEnv: [] },
@@ -233,7 +236,7 @@ const BOTS = [
     notes: ["Skips drafts by default (SKIP_DRAFTS=false to include)", "Only writes when a PR crosses a tier boundary", "Run nightly as a GitHub Action or crontab"],
     ghEvents: ["schedule"], actionsPerms: {"issues": "write", "pull-requests": "write"}, requiredEnv: ["REPO"] },
   { name: "review-reminder", emoji: "🔔", type: "cron", port: 8117, accent: "#a371f7",
-    desc: "Nudges reviewers who were asked to review but haven't responded. Escalates politely as days pass.", category: "Pull requests", title: "Nags slow reviewers",
+    desc: "Tags requested reviewers in a comment when a pull request has been waiting too long for review.", category: "Pull requests", title: "Reminds reviewers about waiting PRs",
     events: "none (scheduled)", perms: "pulls: read, issues: write",
     notes: ["REMIND_AFTER_HOURS configures the wait (default 24)", "Tracks reminders via managed comment markers"],
     ghEvents: ["schedule"], actionsPerms: {"issues": "write", "pull-requests": "read"}, requiredEnv: ["REPO"] },
@@ -307,11 +310,11 @@ const BOTS = [
 
 // ---------- gallery ----------
 const CATEGORIES = [
-  { id: "Pull requests", blurb: "Label changes, assign reviewers, and keep merges moving." },
-  { id: "Issues", blurb: "Sort reports, find duplicates, and welcome new people." },
-  { id: "Releases & CI", blurb: "Write release notes and explain why code checks failed." },
-  { id: "Repository hygiene", label: "Project cleanup", blurb: "Clean up old branches, track unfinished work, and check links." },
-  { id: "Community & planning", blurb: "Send digests, recognize contributors, and sync project boards." },
+  { id: "Releases & CI" },
+  { id: "Issues" },
+  { id: "Pull requests" },
+  { id: "Repository hygiene", label: "Project cleanup" },
+  { id: "Community & planning" },
 ];
 
 const sectionsRoot = document.getElementById("sections");
@@ -324,8 +327,9 @@ const search = document.getElementById("search");
 const permission = document.getElementById("permfilter");
 const permissionOptions = document.getElementById("permission-options");
 const activeFilter = document.getElementById("active-filter");
+const catalogToggle = document.getElementById("catalog-toggle");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-document.getElementById("botcount").textContent = BOTS.length;
+let showAll = location.hash.startsWith("#cat-");
 
 if (!("closedBy" in HTMLDialogElement.prototype)) {
   let pressedOutside = false;
@@ -355,9 +359,7 @@ const groups = CATEGORIES.map(cat => {
   section.innerHTML = `
     <div class="cathead">
       <h3 class="cat-title">${label}</h3>
-      <span class="cat-count"></span>
     </div>
-    <p class="cat-blurb">${cat.blurb}</p>
     <div class="grid"></div>`;
   sectionsRoot.appendChild(section);
 
@@ -383,9 +385,9 @@ const groups = CATEGORIES.map(cat => {
     card.querySelector("button").onclick = () => openModal(bot);
     grid.appendChild(card);
     const permissions = Object.entries(bot.actionsPerms).map(([scope, access]) => `${scope}: ${access}`);
-    return { card, permissions, text: `${bot.name} ${bot.title || ""} ${bot.desc} ${cat.id} ${label}`.toLowerCase().replaceAll("-", " ") };
+    return { card, name: bot.name, permissions, text: `${bot.name} ${bot.title || ""} ${bot.desc} ${cat.id} ${label}`.toLowerCase().replaceAll("-", " ") };
   });
-  return { section, link, cards, headingCount: section.querySelector(".cat-count"), linkCount: link.querySelector(".count") };
+  return { section, link, cards, linkCount: link.querySelector(".count") };
 });
 
 function markCategory() {
@@ -400,28 +402,42 @@ markCategory();
 function render() {
   const terms = search.value.toLowerCase().split(/[\s-]+/).filter(Boolean);
   const perm = permission.value;
+  const searching = terms.length > 0 || Boolean(perm);
+  const starterView = !showAll && !searching;
+  sectionsRoot.toggleAttribute("data-starters", starterView);
+  catalogToggle.hidden = searching;
+  catalogToggle.textContent = showAll ? "Show starter bots" : `Show all ${BOTS.length} bots`;
   activeFilter.hidden = !perm;
   let shown = 0;
-  for (const { section, link, cards, headingCount, linkCount } of groups) {
+  for (const { section, link, cards, linkCount } of groups) {
     let count = 0;
-    for (const { card, permissions, text } of cards) {
+    for (const { card, name, permissions, text } of cards) {
       const matchesPermission = !perm || permissions.some(p => p === perm || p.startsWith(perm + ":"));
-      const matches = matchesPermission && terms.every(term => text.includes(term));
+      const matches = (!starterView || starterBots.has(name)) && matchesPermission && terms.every(term => text.includes(term));
       card.hidden = !matches;
       if (matches) count++;
     }
     section.hidden = link.hidden = count === 0;
-    headingCount.textContent = `${count} ${count === 1 ? "bot" : "bots"}`;
     linkCount.textContent = count;
     shown += count;
   }
   emptyMsg.hidden = shown > 0;
-  catnav.parentElement.hidden = shown === 0;
-  resultCount.textContent = `${shown} ${shown === 1 ? "bot" : "bots"}`;
+  catnav.parentElement.hidden = starterView || shown === 0;
+  resultCount.textContent = starterView ? "Starter bots" : `${shown} ${shown === 1 ? "bot" : "bots"}`;
 }
 
 search.addEventListener("input", render);
 permission.addEventListener("change", render);
+catalogToggle.onclick = () => {
+  showAll = !showAll;
+  render();
+};
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#cat-") && !showAll) {
+    showAll = true;
+    render();
+  }
+});
 document.getElementById("clear-filters").onclick = () => {
   search.value = permission.value = "";
   permissionOptions.open = false;
@@ -565,14 +581,15 @@ function openModal(bot) {
 }
 
 const examples = {
-  pr: ["Pull request #128", "Add bulk CSV export", "8 files changed · 1,280 lines added and removed", "Applied label", "size/XL", "pr-size-labeler"],
-  issue: ["New issue #482", "Crash when uploading large files", "Uploads over 50 MB fail without an error message.", "Applied label", "bug", "keyword-issue-labeler"],
-  ci: ["Workflow run #91", "CI failed on the default branch", "The test job failed after a push to main.", "Opened issue", "CI failed", "default-branch-ci-watchdog"],
+  ci: ["Workflow run #91", "CI failed on the default branch", "The test job failed after a push to main.", "Opened an issue", "Links to run #91", "default-branch-ci-watchdog"],
+  issue: ["New issue #482", "Crash when uploading large files", "An older issue reports the same upload crash.", "Commented with a possible duplicate", "Issue #318", "duplicate-issue-hunter"],
+  review: ["Pull request #128", "Add bulk CSV export", "A requested review is still pending after 24 hours.", "Posted a review reminder", "Pull request #128", "review-reminder"],
 };
+const starterBots = new Set(Object.values(examples).map(example => example[5]));
 const exampleButtons = [...document.querySelectorAll("[data-example]")];
 const exampleFields = ["event", "title", "detail", "action", "label", "bot"]
   .map(key => document.getElementById("example-" + key));
-let example = examples.pr;
+let example = examples.ci;
 for (const button of exampleButtons) {
   button.onclick = () => {
     example = examples[button.dataset.example];
@@ -714,6 +731,10 @@ renderGen();
 
 const linkedBot = BOTS.find(bot => location.hash === "#setup/" + bot.name);
 if (linkedBot) {
+  if (!starterBots.has(linkedBot.name)) {
+    showAll = true;
+    render();
+  }
   const trigger = document.querySelector(`[data-bot="${linkedBot.name}"]`);
   trigger.focus({ preventScroll: true });
   openModal(linkedBot);

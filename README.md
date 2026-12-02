@@ -30,7 +30,7 @@ See the [deployment guide](docs/deploying-bots.md) for commands, credentials, an
 | [branch-sweeper](bots/branch-sweeper) | Deletes branches that were merged months ago and are just cluttering up the branch list. It double-checks before deleting anything, and never touches protected branches. | webhook |
 | [conventional-pr-check](bots/conventional-pr-check) | Makes sure every pull request title follows the conventional format like 'fix: crash on startup' or 'feat: dark mode'. Keeps your history readable and your changelogs automatic. | webhook |
 | [reviewer-assigner](bots/reviewer-assigner) | Checks which files a pull request changes and asks the right people to review the code. | webhook |
-| [duplicate-issue-hunter](bots/duplicate-issue-hunter) | When a new issue comes in, this bot searches existing ones and comments if it finds likely duplicates. Saves maintainers from answering the same bug report five times. | webhook |
+| [duplicate-issue-hunter](bots/duplicate-issue-hunter) | Comments on new issues with links to similar reports so maintainers can decide whether to close a duplicate. | webhook |
 | [todo-tracker](bots/todo-tracker) | Watches for new TODO and FIXME comments in the code and opens a tracking issue for each one, so they don't rot in the codebase forgotten. Closes the issue when the TODO is removed. | webhook |
 | [merge-conflict-detector](bots/merge-conflict-detector) | Warns you the moment a pull request can no longer merge cleanly because the main branch moved on. Flips the warning to resolved when you fix it. | webhook |
 | [auto-merger](bots/auto-merger) | Merges pull requests automatically once they're approved and all checks pass. No more sitting around waiting to click the green button. | webhook |
@@ -40,7 +40,7 @@ See the [deployment guide](docs/deploying-bots.md) for commands, credentials, an
 | [keyword-issue-labeler](bots/keyword-issue-labeler) | Reads new issues and labels them based on what they mention — 'crash' gets the bug label, 'feature request' gets enhancement. Instant triage with zero effort. | webhook |
 | [ci-failure-commenter](bots/ci-failure-commenter) | When CI fails on a pull request, this bot posts a compact comment explaining what broke, with links to the logs. Updates the same comment when it goes green again. | webhook |
 | [pr-aging-bot](bots/pr-aging-bot) | Flags pull requests that have been sitting open too long without review. Old PRs die in silence; this makes them visible. | cron |
-| [review-reminder](bots/review-reminder) | Nudges reviewers who were asked to review but haven't responded. Escalates politely as days pass. | cron |
+| [review-reminder](bots/review-reminder) | Tags requested reviewers in a comment when a pull request has been waiting too long for review. | cron |
 | [issue-triage-reminder](bots/issue-triage-reminder) | Reminds maintainers about new issues that nobody has labeled or answered. Nothing slips through the cracks. | cron |
 | [changelog-checker](bots/changelog-checker) | Reminds authors to update the changelog when their pull request changes user-facing behavior. No more forgotten entries at release time. | webhook |
 | [license-header-checker](bots/license-header-checker) | Checks that new source files carry the project's license header. Keeps you compliant without manual review. | webhook |

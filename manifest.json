@@ -153,7 +153,7 @@
     "type": "webhook",
     "port": 8107,
     "accent": "#f85149",
-    "desc": "When a new issue comes in, this bot searches existing ones and comments if it finds likely duplicates. Saves maintainers from answering the same bug report five times.",
+    "desc": "Comments on new issues with links to similar reports so maintainers can decide whether to close a duplicate.",
     "events": "Issues",
     "perms": "issues: write",
     "notes": [
@@ -167,7 +167,7 @@
     },
     "required_env": [],
     "category": "Issues",
-    "title": "Spots duplicate reports"
+    "title": "Finds possible duplicate issues"
   },
   {
     "name": "todo-tracker",
@@ -394,7 +394,7 @@
     "type": "cron",
     "port": 8117,
     "accent": "#a371f7",
-    "desc": "Nudges reviewers who were asked to review but haven't responded. Escalates politely as days pass.",
+    "desc": "Tags requested reviewers in a comment when a pull request has been waiting too long for review.",
     "events": "none (scheduled)",
     "perms": "pulls: read, issues: write",
     "notes": [
@@ -412,7 +412,7 @@
       "REPO"
     ],
     "category": "Pull requests",
-    "title": "Nags slow reviewers"
+    "title": "Reminds reviewers about waiting PRs"
   },
   {
     "name": "issue-triage-reminder",
