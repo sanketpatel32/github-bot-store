@@ -39,7 +39,7 @@ A collection of small, self-hosted GitHub webhook bots written in Go. Each compi
 | [flaky-test-tracker](bots/flaky-test-tracker) | Notices when the same test fails intermittently across runs and files a tracking issue. Flaky tests stop being invisible. | webhook |
 | [discussion-triage-bot](bots/discussion-triage-bot) | Flags discussions that have been sitting unanswered. Questions from your community deserve replies. | cron |
 | [project-board-sync](bots/project-board-sync) | Keeps your GitHub project board in sync automatically — new issues and PRs land on the board, status follows the work. | webhook |
-| [default-branch-ci-watchdog](bots/default-branch-ci-watchdog) | Opens an issue when a GitHub Actions workflow fails on your main branch. It links to the failed run and closes the issue when a run passes. | cron |
+| [default-branch-ci-watchdog](bots/default-branch-ci-watchdog) | Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run. | cron |
 
 ## Automations
 

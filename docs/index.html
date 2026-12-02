@@ -292,10 +292,10 @@ const BOTS = [
     notes: ["Assigned work moves to In Progress, closed/merged to Done", "GraphQL-powered; degrades gracefully if the board has no Status field"],
     ghEvents: ["issues", "pull_request"], actionsPerms: {"issues": "read", "pull-requests": "read"}, requiredEnv: ["PROJECT_OWNER", "PROJECT_NUMBER"] },
   { name: "default-branch-ci-watchdog", emoji: "🛠️", type: "cron", port: 8133, accent: "#d29922",
-    desc: "Opens an issue when a GitHub Actions workflow fails on your main branch. It links to the failed run and closes the issue when a run passes.", category: "Releases & CI", title: "Alerts you when the main branch breaks",
-    events: "Scheduled hourly; checks push runs on the default branch", perms: "actions: read, contents: read, issues: write",
-    notes: ["Set CI_WORKFLOW to the workflow filename, such as ci.yml", "Keeps one open alert per workflow and skips canceled runs", "Builds from source until a release includes the bot"],
-    ghEvents: ["schedule"], actionsPerms: {"actions": "read", "contents": "read", "issues": "write"}, requiredEnv: ["REPO", "CI_WORKFLOW"], sourceOnly: true, schedule: "17 * * * *" },
+    desc: "Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run.", category: "Releases & CI", title: "Alerts you when the main branch breaks",
+    events: "Checks default-branch push runs every hour", perms: "actions: read, issues: write",
+    notes: ["Set CI_WORKFLOW to the workflow filename, such as ci.yml", "Keeps one open alert per workflow and skips canceled runs", "GitHub Actions builds from a reviewed source commit"],
+    ghEvents: ["schedule"], actionsPerms: {"actions": "read", "issues": "write"}, requiredEnv: ["REPO", "CI_WORKFLOW"], sourceOnly: true, schedule: "17 * * * *" },
 
 ];
 
@@ -477,7 +477,7 @@ function openModal(bot) {
     : `go build -o ${bot.name} ./bots/${bot.name}\nexport GITHUB_TOKEN=ghp_... WEBHOOK_SECRET=...\n./${bot.name}   # listens on :${bot.port}`;
   const installCmd = `curl -L https://github.com/sanketpatel32/github-bot-store/releases/latest/download/${bot.name}-linux-amd64.tar.gz | tar xz\nchmod +x ${bot.name}-linux-amd64\n./${bot.name}-linux-amd64`;
   const scheduleHelp = bot.schedule
-    ? "Use the GitHub Actions setup above for the configured schedule."
+    ? bot.events + "."
     : "Copy the job from <code>.github/workflows/bots-cron.yml</code> to run it nightly on GitHub.";
   const setupSection = isCron
     ? `<h2>Scheduling</h2>
@@ -513,7 +513,7 @@ function openModal(bot) {
       <section class="modal-overview" aria-label="About this bot">
         <p class="desc">${bot.desc}</p>
         <div class="facts">
-          <p class="fact">Watches for <b>${humanEvents(bot)}</b></p>
+          <p class="fact">${bot.schedule ? `<b>${bot.events}</b>` : `Watches for <b>${humanEvents(bot)}</b>`}</p>
           <p class="fact">Workflow permissions <b>${permList || "none required"}</b></p>
         </div>
         <h2>Good to know</h2>
@@ -568,7 +568,9 @@ function openModal(bot) {
   const agentHelp = modalContent.querySelector("#agent-help");
   const workflowPath = `.github/workflows/${bot.name}.yml`;
   const hints = {
-    actions: `Setting it up yourself? Save the setup below as <code>${workflowPath}</code>, then push it to GitHub.`,
+    actions: bot.sourceOnly
+      ? `Set <code>BOT_STORE_COMMIT</code> to a reviewed 40-character commit SHA and <code>CI_WORKFLOW</code> to your workflow filename or ID. Save as <code>${workflowPath}</code>.`
+      : `Setting it up yourself? Save the setup below as <code>${workflowPath}</code>, then push it to GitHub.`,
     binary: bot.sourceOnly ? "Run these commands on your server to build and start the bot." : "Run these commands on your server to download, check, and start the bot.",
     docker: "Save this as <code>docker-compose.yml</code> in your local copy of the bot project.",
   };
@@ -591,6 +593,7 @@ function openModal(bot) {
     `Set up the ${bot.name} bot in the GitHub repository I have open.`,
     `Check that this is the intended repository. Add the workflow below at ${workflowPath}. If a workflow already runs this bot, update that workflow instead so the bot only runs once.`,
     "Keep any project-specific settings already in use. If a setting is missing and you cannot infer it from the repository, ask me for it. Keep tokens in GitHub secrets and reference them by name.",
+    ...(bot.sourceOnly ? ["Set CI_WORKFLOW to the workflow that runs on default-branch pushes. Pin BOT_STORE_COMMIT to the full SHA of a reviewed Bot Store commit containing this bot."] : []),
     "Check the workflow against the repository’s GitHub Actions rules. Tell me what you changed and one way to test the bot after the workflow reaches the default branch. Leave the change ready for me to review.",
     "",
     "Workflow:",
@@ -666,6 +669,8 @@ for (const b of BOTS) {
 }
 function buildConfig(bot, mode) {
   const isCron = bot.type === "cron";
+  const settings = bot.requiredEnv.filter(key => key !== "REPO")
+    .map(key => [key, key === "CI_WORKFLOW" ? "ci.yml" : "change-me"]);
   let out = "";
   if (mode === "binary") {
     const archive = `${bot.name}-linux-amd64.tar.gz`;
@@ -673,7 +678,7 @@ function buildConfig(bot, mode) {
     const envLines = [
       "export GITHUB_TOKEN_FILE=/run/secrets/github_token",
       isCron ? "export REPO=owner/repo" : "export WEBHOOK_SECRET_FILE=/run/secrets/webhook_secret",
-      ...bot.requiredEnv.filter(e => e !== "REPO").map(e => `export ${e}=change-me`),
+      ...settings.map(([key, value]) => `export ${key}=${value}`),
       "export ALLOWED_REPOS=owner/repo",
       "export SPOOL_DIR=/var/lib/ghbot",
     ];
@@ -704,7 +709,7 @@ services:
       args: { BOT: ${bot.name} }
     environment:
       GITHUB_TOKEN: \${GITHUB_TOKEN}
-${isCron ? "      REPO: owner/repo\n" : "      WEBHOOK_SECRET: \${WEBHOOK_SECRET}\n"}${bot.requiredEnv.filter(e => e !== "REPO").map(e => `      ${e}: change-me\n`).join("")}      PORT: "${bot.port}"
+${isCron ? "      REPO: owner/repo\n" : "      WEBHOOK_SECRET: \${WEBHOOK_SECRET}\n"}${settings.map(([key, value]) => `      ${key}: ${value}\n`).join("")}      PORT: "${bot.port}"
       SPOOL_DIR: /spool
     volumes:
       - spool-data:/spool
@@ -717,28 +722,38 @@ volumes:
     const triggers = bot.ghEvents.map(e =>
       e === "schedule" ? `  schedule: [ { cron: "${bot.schedule || "17 3 * * *"}" } ]\n  workflow_dispatch: {}` : `  ${e}: {}`).join("\n");
     const perms = Object.entries(bot.actionsPerms).map(([k, v]) => `  ${k}: ${v}`).join("\n");
-    out = `# .github/workflows/${bot.name}.yml — zero servers, zero Go toolchain
+    out = `# .github/workflows/${bot.name}.yml${bot.sourceOnly ? " — builds from reviewed source" : " — zero servers, zero Go toolchain"}
 name: ${bot.name}
 on:
 ${triggers}
 permissions:
 ${perms}
-${bot.schedule ? 'concurrency: { group: "${{ github.workflow }}" }\n' : ""}jobs:
+${bot.schedule ? 'concurrency: { group: "${{ github.workflow }}" }\n' : ""}${bot.sourceOnly ? `env:
+  # Set a reviewed 40-character commit SHA from the public Bot Store repository.
+  BOT_STORE_COMMIT: REPLACE_WITH_REVIEWED_COMMIT_SHA
+` : ""}jobs:
   run:
     runs-on: ubuntu-latest
     steps:
-${bot.sourceOnly ? `      - uses: actions/checkout@v4
-        with:
-          repository: sanketpatel32/github-bot-store
-          ref: main
-          persist-credentials: false
+${bot.sourceOnly ? `      - name: Fetch reviewed Bot Store source
+        shell: bash
+        run: |
+          if [[ ! "$BOT_STORE_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "Set BOT_STORE_COMMIT to a reviewed 40-character commit SHA." >&2
+            exit 1
+          fi
+          git init --quiet
+          git fetch --quiet --depth=1 https://github.com/sanketpatel32/github-bot-store.git "$BOT_STORE_COMMIT"
+          git checkout --quiet --detach FETCH_HEAD
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: false
       - run: go run ./bots/${bot.name}
         env:
           GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-${isCron ? "          REPO: ${{ github.repository }}\n" : ""}${bot.requiredEnv.filter(e => e !== "REPO").map(e => `          ${e}: change-me`).join("\n")}` : `      - uses: sanketpatel32/github-bot-store@v0.1.0
+${isCron ? "          REPO: ${{ github.repository }}\n" : ""}          # Set CI_WORKFLOW to the workflow filename or a quoted numeric ID.
+${settings.map(([key, value]) => `          ${key}: "${value}"`).join("\n")}` : `      - uses: sanketpatel32/github-bot-store@v0.1.0
         with:
           bot: ${bot.name}
           token: \${{ secrets.GITHUB_TOKEN }}

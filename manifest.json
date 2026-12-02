@@ -718,20 +718,19 @@
     "type": "cron",
     "port": 8133,
     "accent": "#d29922",
-    "desc": "Opens an issue when a GitHub Actions workflow fails on your main branch. It links to the failed run and closes the issue when a run passes.",
-    "events": "Scheduled hourly; checks push runs on the default branch",
-    "perms": "actions: read, contents: read, issues: write",
+    "desc": "Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run.",
+    "events": "Checks default-branch push runs every hour",
+    "perms": "actions: read, issues: write",
     "notes": [
       "Set CI_WORKFLOW to the workflow filename, such as ci.yml",
       "Keeps one open alert per workflow and skips canceled runs",
-      "Builds from source until a release includes the bot"
+      "GitHub Actions builds from a reviewed source commit"
     ],
     "gh_events": [
       "schedule"
     ],
     "actions_perms": {
       "actions": "read",
-      "contents": "read",
       "issues": "write"
     },
     "required_env": [

@@ -273,6 +273,13 @@ func runDoctor(name string, cfg Config, botType string) bool {
 		check(os.Getenv("PROJECT_OWNER") != "" && os.Getenv("PROJECT_NUMBER") != "",
 			"project-config", "PROJECT_OWNER and PROJECT_NUMBER set")
 	}
+	if cfg.ValidateBotConfig != nil {
+		if err := cfg.ValidateBotConfig(); err != nil {
+			check(false, "bot-config", err.Error())
+		} else {
+			check(true, "bot-config", "required bot settings are valid")
+		}
+	}
 
 	// connectivity + auth validity
 	client := NewClient(cfg.Token)
@@ -355,6 +362,8 @@ type Config struct {
 	Token  string
 	Secret string
 	Port   string
+	// ValidateBotConfig lets doctor use the bot's startup validation.
+	ValidateBotConfig func() error
 	// AllowedRepos restricts webhook processing to these full repo names
 	// (owner/repo). Empty means all repos allowed (#15).
 	AllowedRepos map[string]bool
@@ -911,6 +920,16 @@ func (c *Client) SetHTTPClient(hc *http.Client) {
 // Do performs an API call. path is relative, e.g. "/repos/owner/repo/issues/1/comments".
 // payload may be nil. Returns the response body.
 func (c *Client) Do(method, path string, payload any) ([]byte, error) {
+	return c.do(method, path, payload, 4)
+}
+
+// DoOnce sends a request without retrying. Use it for mutations whose result
+// must be reconciled with GitHub before attempting them again.
+func (c *Client) DoOnce(method, path string, payload any) ([]byte, error) {
+	return c.do(method, path, payload, 1)
+}
+
+func (c *Client) do(method, path string, payload any, attempts int) ([]byte, error) {
 	var reader io.Reader
 	if payload != nil {
 		data, err := json.Marshal(payload)
@@ -943,7 +962,7 @@ func (c *Client) Do(method, path string, payload any) ([]byte, error) {
 	// mutation may have already landed server-side — only definitive 5xx
 	// responses are retried for those (#12).
 	isRead := method == "GET" || method == "HEAD"
-	for attempt := 0; attempt < 4; attempt++ {
+	for attempt := 0; attempt < attempts; attempt++ {
 		if attempt > 0 {
 			if rerr := rewindBody(req); rerr != nil {
 				recordAPIFailure()
@@ -952,7 +971,7 @@ func (c *Client) Do(method, path string, payload any) ([]byte, error) {
 		}
 		resp, err = c.hc.Do(req)
 		if err != nil {
-			if attempt == 3 || !isRead {
+			if attempt == attempts-1 || !isRead {
 				recordAPIFailure()
 				return nil, err
 			}
@@ -962,6 +981,9 @@ func (c *Client) Do(method, path string, payload any) ([]byte, error) {
 		// retry on server errors and secondary rate limits
 		if resp.StatusCode == 502 || resp.StatusCode == 503 ||
 			(resp.StatusCode == 429) || (resp.StatusCode == 403 && resp.Header.Get("X-RateLimit-Remaining") == "0") {
+			if attempts == 1 {
+				break
+			}
 			wait := retryBackoff(attempt)
 			if rs := resp.Header.Get("Retry-After"); rs != "" {
 				if secs, cerr := strconv.Atoi(rs); cerr == nil {
@@ -969,7 +991,7 @@ func (c *Client) Do(method, path string, payload any) ([]byte, error) {
 				}
 			}
 			resp.Body.Close()
-			if attempt == 3 {
+			if attempt == attempts-1 {
 				recordAPIFailure()
 				return nil, fmt.Errorf("github %s %s: %d after retries", method, path, resp.StatusCode)
 			}

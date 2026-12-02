@@ -1,16 +1,16 @@
 # Default branch CI watchdog
 
-Find out when a change breaks the main branch. The bot checks the latest completed push run of one GitHub Actions workflow and opens an issue with a link to the failed run. New failures update that issue. A passing run closes it.
+Find out when a change breaks the main branch. The bot checks push runs of one GitHub Actions workflow on the default branch and opens an issue with a link to the failed run. New failures update that issue. A successful retry or a newer passing run closes it.
 
-The bot ignores pull request runs, cancellations, and workflows with no completed push run. It leaves the alert open when it cannot confirm a passing run.
+The bot skips canceled and non-decisive results. It waits while the latest eligible run is in progress and leaves existing alerts open when the selected workflow is missing or inaccessible.
+
+If an older alert links to a run that GitHub no longer retains, the bot reports the issue number and leaves it open. Check the current workflow result before resolving that alert manually.
 
 ## Run in GitHub Actions
 
-Choose **Alerts you when the main branch breaks** in the Bot Store, then copy the GitHub Actions setup. Set `CI_WORKFLOW` to the filename under `.github/workflows/` that runs on pushes to your default branch, such as `ci.yml`. Save the generated workflow on the default branch. GitHub runs the check hourly at minute 17. You can also run it from the Actions tab.
+Choose **Alerts you when the main branch breaks** in the Bot Store, then copy the GitHub Actions setup. Set `CI_WORKFLOW` to the filename under `.github/workflows/` that runs on pushes to your default branch, such as `ci.yml`, or to its quoted numeric ID. Set `BOT_STORE_COMMIT` to the full 40-character SHA of a reviewed commit in this public repository that contains the watchdog. Save the generated workflow on the default branch. GitHub runs the check hourly at minute 17. You can also run it from the Actions tab.
 
-The generated workflow builds the bot from source because the current binary release predates it. Its `ref: main` follows this repository’s main branch. You can replace that ref with a reviewed commit SHA for a reproducible build. The workflow uses one concurrency group to serialize runs.
-
-Permissions are Actions read and Issues write. The generated workflow also grants Contents read for checkout.
+The workflow fetches the public source at the pinned commit without repository credentials. It builds the bot and serializes its runs. Each sweep uses the repository token with Actions read and Issues write permissions.
 
 ## Run on your server
 
