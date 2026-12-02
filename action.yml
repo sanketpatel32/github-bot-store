@@ -1,7 +1,7 @@
 # Reusable composite action — run any bot from the store in YOUR repo
 # without copying code or installing Go:
 #
-#   - uses: sanketpatel32/github-bot-store@v0.1.0
+#   - uses: sanketpatel32/github-bot-store@v0.1.1
 #     with:
 #       bot: stale-bot
 #       token: ${{ secrets.GITHUB_TOKEN }}
@@ -21,7 +21,7 @@ inputs:
     required: true
   version:
     description: Release tag to download
-    default: v0.1.0
+    default: v0.1.1
   env_config:
     description: Newline-separated KEY=VALUE configuration for the bot
     default: ""

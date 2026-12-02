@@ -16,17 +16,7 @@ import (
 
 const marker = "<!-- review-reminder -->"
 
-func envInt(key string, fallback int) int {
-	if v := os.Getenv(key); v != "" {
-		var n int
-		if _, err := fmt.Sscanf(v, "%d", &n); err == nil && n > 0 {
-			return n
-		}
-	}
-	return fallback
-}
-
-func sweep(client *ghbot.Client, repo string, waitHours int) {
+func sweep(client *ghbot.Client, repo string, wait time.Duration) {
 	items, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open", repo))
 	if err != nil {
 		log.Printf("list pulls: %v", err)
@@ -82,18 +72,14 @@ func sweep(client *ghbot.Client, repo string, waitHours int) {
 				requestedAt[t.Reviewer.Login] = t.CreatedAt
 			}
 		}
-		waiting := false
+		var overdue []string
 		for _, u := range rr.Users {
 			at, ok := requestedAt[u.Login]
-			if !ok {
-				at = now // never formally requested via events — treat as fresh
-			}
-			if now.Sub(at) >= time.Duration(waitHours)*time.Hour {
-				waiting = true
-				break
+			if ok && now.Sub(at) >= wait {
+				overdue = append(overdue, u.Login)
 			}
 		}
-		if !waiting {
+		if len(overdue) == 0 {
 			continue
 		}
 
@@ -103,7 +89,7 @@ func sweep(client *ghbot.Client, repo string, waitHours int) {
 			continue
 		}
 		var pending []string
-		for _, u := range rr.Users {
+		for _, login := range overdue {
 			reminded := false
 			for _, craw := range comments {
 				var c struct {
@@ -112,13 +98,13 @@ func sweep(client *ghbot.Client, repo string, waitHours int) {
 				if json.Unmarshal(craw, &c) != nil {
 					continue
 				}
-				if strings.Contains(c.Body, marker) && mentionsUser(c.Body, u.Login) {
+				if strings.Contains(c.Body, marker) && mentionsUser(c.Body, login) {
 					reminded = true
 					break
 				}
 			}
 			if !reminded {
-				pending = append(pending, u.Login)
+				pending = append(pending, login)
 			}
 		}
 		if len(pending) == 0 {
@@ -128,9 +114,12 @@ func sweep(client *ghbot.Client, repo string, waitHours int) {
 		for i, p := range pending {
 			mentions[i] = "@" + p
 		}
-		client.Comment(repo, pr.Number, fmt.Sprintf(
-			"%s\n%s — this PR has been waiting %d+ hours for review. Friendly nudge. 🙂",
-			marker, strings.Join(mentions, " "), waitHours))
+		if err := client.Comment(repo, pr.Number, fmt.Sprintf(
+			"%s\n%s — could you review this PR when you have a chance?",
+			marker, strings.Join(mentions, " "))); err != nil {
+			log.Printf("PR #%d: post review reminder: %v", pr.Number, err)
+			continue
+		}
 		log.Printf("PR #%d: reminded %v", pr.Number, pending)
 	}
 }
@@ -167,6 +156,9 @@ func main() {
 	if repo == "" {
 		log.Fatal("REPO is not set (owner/repo)")
 	}
-	wait := envInt("REMIND_AFTER_HOURS", 24)
+	wait, err := time.ParseDuration(os.Getenv("REMIND_AFTER_HOURS") + "h")
+	if err != nil || wait <= 0 {
+		wait = 24 * time.Hour
+	}
 	ghbot.ServeCron(cfg, "review-reminder", ghbot.SweepInterval(24), func() { sweep(client, repo, wait) })
 }

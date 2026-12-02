@@ -700,7 +700,7 @@ ${bot.sourceOnly ? `      - name: Fetch reviewed Bot Store source
         env:
           GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
 ${isCron ? "          REPO: ${{ github.repository }}\n" : ""}          # Set CI_WORKFLOW to the workflow filename or a quoted numeric ID.
-${settings.map(([key, value]) => `          ${key}: "${value}"`).join("\n")}` : `      - uses: sanketpatel32/github-bot-store@v0.1.0
+${settings.map(([key, value]) => `          ${key}: "${value}"`).join("\n")}` : `      - uses: sanketpatel32/github-bot-store@v0.1.1
         with:
           bot: ${bot.name}
           token: \${{ secrets.GITHUB_TOKEN }}
