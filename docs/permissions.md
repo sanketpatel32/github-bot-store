@@ -13,6 +13,7 @@ The table below is a reference for common bots. When running in Actions, start w
 | conventional-pr-check | pull_request | Commit statuses: write, Pull requests: read |
 | reviewer-assigner | pull_request | Pull requests: write, Contents: read (CODEOWNERS) |
 | duplicate-issue-hunter | issues | Issues: write |
+| review-reminder | none (scheduled) | Pull requests: write (PR comments) |
 | todo-tracker | push | Issues: write, Contents: read |
 | merge-conflict-detector | pull_request, push | Pull requests: read/write (comments) |
 | auto-merger | pull_request, check_suite | Pull requests: write, Checks: read, Contents: write |

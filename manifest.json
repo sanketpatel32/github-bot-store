@@ -396,7 +396,7 @@
     "accent": "#a371f7",
     "desc": "Tags requested reviewers in a comment when a pull request has been waiting too long for review.",
     "events": "none (scheduled)",
-    "perms": "pulls: read, issues: write",
+    "perms": "pull-requests: write",
     "notes": [
       "REMIND_AFTER_HOURS configures the wait (default 24)",
       "Tracks reminders via managed comment markers"
@@ -405,8 +405,7 @@
       "schedule"
     ],
     "actions_perms": {
-      "pull-requests": "read",
-      "issues": "write"
+      "pull-requests": "write"
     },
     "required_env": [
       "REPO"

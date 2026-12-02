@@ -2,6 +2,10 @@
 
 Nudges requested reviewers when a PR waits too long — one reminder per reviewer per PR.
 
+## Run in GitHub Actions
+
+Copy the workflow from the [Bot Store](https://sanketpatel32.github.io/github-bot-store/#setup/review-reminder) into `.github/workflows/review-reminder.yml`. The workflow uses `pull-requests: write` to post the reminder on the pull request.
+
 | Env | Default | Purpose |
 |---|---|---|
 | `REPO` | — | owner/repo (required) |
