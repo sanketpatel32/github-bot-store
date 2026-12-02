@@ -11,6 +11,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log"
 	"os"
 	"sort"
@@ -99,12 +100,12 @@ func main() {
 	}
 
 	// splice into docs/index.html between the BOTS markers
-	html, err := os.ReadFile("docs/index.html")
+	index, err := os.ReadFile("docs/index.html")
 	if err != nil {
 		log.Fatal("index.html: ", err)
 	}
 	const begin = "const BOTS = ["
-	s := string(html)
+	s := string(index)
 	start := strings.Index(s, begin)
 	if start == -1 {
 		log.Fatal("BOTS array not found in index.html")
@@ -146,20 +147,29 @@ func main() {
 	for _, b := range bots {
 		var notes strings.Builder
 		for _, n := range b.Notes {
-			notes.WriteString("<li>" + n + "</li>")
+			notes.WriteString("<li>" + html.EscapeString(n) + "</li>")
+		}
+		title := b.Title
+		if title == "" {
+			title = b.Name
+		}
+		triggerLabel := "Events"
+		if b.Type == "cron" {
+			triggerLabel = "Schedule"
 		}
 		page := strings.ReplaceAll(botPage, "{{NAME}}", b.Name)
 		page = strings.ReplaceAll(page, "{{EMOJI}}", b.Emoji)
-		page = strings.ReplaceAll(page, "{{DESC}}", b.Desc)
-		page = strings.ReplaceAll(page, "{{EVENTS}}", b.Events)
-		page = strings.ReplaceAll(page, "{{PERMS}}", b.Perms)
-		page = strings.ReplaceAll(page, "{{TYPE}}", b.Type)
+		page = strings.ReplaceAll(page, "{{TITLE}}", html.EscapeString(title))
+		page = strings.ReplaceAll(page, "{{DESC}}", html.EscapeString(b.Desc))
+		page = strings.ReplaceAll(page, "{{EVENTS}}", html.EscapeString(b.Events))
+		page = strings.ReplaceAll(page, "{{PERMS}}", html.EscapeString(b.Perms))
+		page = strings.ReplaceAll(page, "{{TYPE}}", triggerLabel)
 		page = strings.ReplaceAll(page, "{{NOTES}}", notes.String())
 		page = strings.ReplaceAll(page, "{{PORT}}", fmt.Sprint(b.Port))
-		install := "Download a Linux binary for amd64 or arm64 with checksums, or run the bot as a GitHub Action using a workflow from the repository."
-		download := `      <a class="btn primary" href="https://github.com/sanketpatel32/github-bot-store/releases/latest">Download binaries</a>` + "\n"
+		install := "Linux binaries are available for amd64 and arm64 with checksums."
+		download := `      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/releases/latest">Download binaries</a>` + "\n"
 		if b.SourceOnly {
-			install = "Build the bot from source or use the config generator to create a GitHub Actions workflow that builds it for you."
+			install = "Build this bot from source with Go. The deployment guide covers credentials and first-run checks."
 			download = ""
 		}
 		page = strings.ReplaceAll(page, "{{INSTALL_DESCRIPTION}}", install)

@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta property="og:title" content="GitHub Bot Store — Let a bot handle it">
+<meta property="og:title" content="GitHub Bot Store — Repository automation">
 <meta name="description" content="Try open-source GitHub bots for pull requests, issues, and CI. Pick a bot and copy its setup.">
 <meta property="og:description" content="Try open-source GitHub bots for pull requests, issues, and CI. Pick a bot and copy its setup.">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
-<meta name="theme-color" content="#182823">
-<title>GitHub Bot Store — Let a bot handle it</title>
-<link rel="stylesheet" href="site.css?v=try-a-bot">
+<meta name="theme-color" content="#0b111b">
+<title>GitHub Bot Store — Repository automation</title>
+<link rel="stylesheet" href="site.css?v=workbench">
 </head>
 <body>
 <a class="skip-link" href="#gallery">Skip to the bot catalog</a>
@@ -28,8 +28,8 @@
 <header class="landing">
   <div class="container landing-inner">
     <div class="landing-copy">
-      <h1 data-enter>Let a bot<br> <em>handle it.</em></h1>
-      <p class="landing-summary" data-enter>Label large pull requests, sort bug reports, and catch broken CI. Try a bot here, then add it to your GitHub repo.</p>
+      <h1 data-enter>Automate your <span>GitHub chores.</span></h1>
+      <p class="landing-summary" data-enter>Label pull requests, triage issues, and catch broken CI. Try a bot, then copy its workflow into your repo.</p>
       <div class="cta-row" data-enter>
         <a class="btn landing-primary" href="#gallery">Browse <span id="botcount">30</span> bots <span class="arrow" aria-hidden="true">↓</span></a>
       </div>
@@ -38,8 +38,8 @@
     <section class="landing-stage" id="demo" aria-labelledby="demo-title" data-enter>
       <div class="demo-wrap" data-moment="bot-example">
         <div class="demo-bar">
-          <h2 id="demo-title">Try a bot</h2>
-          <span class="demo-kind">Interactive example</span>
+          <h2 id="demo-title">Bot sandbox</h2>
+          <span class="demo-kind">Example run</span>
         </div>
         <div class="demo-choices" role="group" aria-label="Example to try">
           <button type="button" data-example="pr" aria-pressed="true">Large pull request</button>
@@ -61,7 +61,7 @@
           </div>
         </div>
         <div class="demo-footer">
-          <button class="btn primary" id="example-setup" type="button" aria-haspopup="dialog">Set up this bot <span aria-hidden="true">↗</span></button>
+          <button class="btn" id="example-setup" type="button" aria-haspopup="dialog">Set up this bot <span aria-hidden="true">↗</span></button>
         </div>
       </div>
     </section>
@@ -87,12 +87,12 @@
         <details class="permission-options" id="permission-options">
           <summary class="btn">More filters <span id="active-filter" hidden>1</span><span class="filter-arrow" aria-hidden="true">⌄</span></summary>
           <div class="permission-choice">
-            <label for="permfilter">GitHub access</label>
+            <label for="permfilter">Workflow permissions</label>
             <select id="permfilter">
               <option value="">Any access</option>
               <option value="issues: write">Edit issues</option>
               <option value="pull-requests: read">Read pull requests</option>
-              <option value="statuses: write">Update statuses</option>
+              <option value="statuses: write">Update commit statuses</option>
               <option value="checks: read">Read check results</option>
               <option value="contents">Access project files</option>
             </select>
@@ -119,12 +119,14 @@
     <summary>Standalone setup generator</summary>
     <div class="generator-panel">
       <div class="generator-controls">
-        <select id="genbot" aria-label="Choose a bot"></select>
-        <select id="genmode" aria-label="Choose a deployment style">
-          <option value="actions">GitHub Actions</option>
-          <option value="binary">Self-hosted executable</option>
-          <option value="docker">Docker Compose</option>
-        </select>
+        <label>Bot <select id="genbot"></select></label>
+        <label>Run with
+          <select id="genmode">
+            <option value="actions">GitHub Actions</option>
+            <option value="binary">Self-hosted executable</option>
+            <option value="docker">Docker Compose</option>
+          </select>
+        </label>
         <button id="gencopy" class="btn primary" type="button">Copy setup</button>
       </div>
       <p class="copy-status" id="genstatus" role="status"></p>
@@ -306,8 +308,8 @@ const BOTS = [
 // ---------- gallery ----------
 const CATEGORIES = [
   { id: "Pull requests", blurb: "Label changes, assign reviewers, and keep merges moving." },
-  { id: "Issues", label: "Bug reports and requests", blurb: "Sort reports, find duplicates, and welcome new people." },
-  { id: "Releases & CI", label: "Releases and code checks", blurb: "Write release notes and explain why code checks failed." },
+  { id: "Issues", blurb: "Sort reports, find duplicates, and welcome new people." },
+  { id: "Releases & CI", blurb: "Write release notes and explain why code checks failed." },
   { id: "Repository hygiene", label: "Project cleanup", blurb: "Clean up old branches, track unfinished work, and check links." },
   { id: "Community & planning", blurb: "Send digests, recognize contributors, and sync project boards." },
 ];
@@ -369,19 +371,19 @@ const groups = CATEGORIES.map(cat => {
       <div class="top">
         <div class="badge" aria-hidden="true">${bot.emoji}</div>
         <div>
-          <h4 class="bottitle">${bot.title || bot.name}</h4>
+          <h4 class="bottitle"><a href="bots/${bot.name}.html">${bot.title || bot.name}</a></h4>
           <p class="botname">${bot.name}</p>
         </div>
       </div>
       <p class="description">${bot.desc}</p>
       <div class="meta">
         <span class="tag">${bot.type === "cron" ? "Scheduled" : "Runs on events"}</span>
-        <button class="card-action" type="button" aria-haspopup="dialog" aria-label="Set up ${bot.name}">Set up <span aria-hidden="true">↗</span></button>
+        <button class="card-action" data-bot="${bot.name}" type="button" aria-haspopup="dialog" aria-label="Set up ${bot.name}">Set up <span aria-hidden="true">↗</span></button>
       </div>`;
     card.querySelector("button").onclick = () => openModal(bot);
     grid.appendChild(card);
-    const permissions = bot.perms.split(",").map(p => p.trim().replace(/^pulls:/, "pull-requests:"));
-    return { card, permissions, text: `${bot.name} ${bot.title || ""} ${bot.desc}`.toLowerCase() };
+    const permissions = Object.entries(bot.actionsPerms).map(([scope, access]) => `${scope}: ${access}`);
+    return { card, permissions, text: `${bot.name} ${bot.title || ""} ${bot.desc} ${cat.id} ${label}`.toLowerCase().replaceAll("-", " ") };
   });
   return { section, link, cards, headingCount: section.querySelector(".cat-count"), linkCount: link.querySelector(".count") };
 });
@@ -396,7 +398,7 @@ window.addEventListener("hashchange", markCategory);
 markCategory();
 
 function render() {
-  const q = search.value.trim().toLowerCase();
+  const terms = search.value.toLowerCase().split(/[\s-]+/).filter(Boolean);
   const perm = permission.value;
   activeFilter.hidden = !perm;
   let shown = 0;
@@ -404,7 +406,7 @@ function render() {
     let count = 0;
     for (const { card, permissions, text } of cards) {
       const matchesPermission = !perm || permissions.some(p => p === perm || p.startsWith(perm + ":"));
-      const matches = matchesPermission && text.includes(q);
+      const matches = matchesPermission && terms.every(term => text.includes(term));
       card.hidden = !matches;
       if (matches) count++;
     }
@@ -696,12 +698,7 @@ ${isCron ? "            REPO=\${{ github.repository }}\n" : ""}${bot.requiredEnv
 function renderGen() {
   const bot = BOTS.find(b => b.name === genbot.value) || BOTS[0];
   const out = buildConfig(bot, genmode.value);
-  const changed = genout.textContent && genout.textContent !== out;
   genout.textContent = out;
-  if (changed && !reducedMotion.matches) {
-    genout.getAnimations().forEach(animation => animation.cancel());
-    genout.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
-  }
 }
 genbot.onchange = renderGen;
 genmode.onchange = renderGen;
@@ -714,6 +711,17 @@ function openLinkedGenerator() {
 window.addEventListener("hashchange", openLinkedGenerator);
 openLinkedGenerator();
 renderGen();
+
+const linkedBot = BOTS.find(bot => location.hash === "#setup/" + bot.name);
+if (linkedBot) {
+  const trigger = document.querySelector(`[data-bot="${linkedBot.name}"]`);
+  trigger.focus({ preventScroll: true });
+  openModal(linkedBot);
+  modal.addEventListener("close", () => {
+    history.replaceState(null, "", "#gallery");
+    trigger.focus();
+  }, { once: true });
+}
 
 </script>
 </body>

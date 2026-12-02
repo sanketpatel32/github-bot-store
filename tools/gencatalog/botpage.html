@@ -10,9 +10,9 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/{{NAME}}.html">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#f4f7fc">
+<meta name="theme-color" content="#0b111b">
 <link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/{{NAME}}.html">
-<link rel="stylesheet" href="../site.css?v=agent-setup">
+<link rel="stylesheet" href="../site.css?v=workbench">
 </head>
 <body>
 <nav class="site-nav" aria-label="Site navigation">
@@ -27,25 +27,28 @@
   <a class="detail-back" href="../#gallery">← Back to bot catalog</a>
   <header class="detail-hero">
     <div class="badge" aria-hidden="true">{{EMOJI}}</div>
-    <span class="tag {{TYPE}}">{{TYPE}}</span>
-    <h1>{{NAME}}</h1>
+    <p class="botname">{{NAME}}</p>
+    <h1>{{TITLE}}</h1>
     <p>{{DESC}}</p>
+    <div class="cta-row">
+      <a class="btn primary" href="../#setup/{{NAME}}">Set up this bot <span aria-hidden="true">↗</span></a>
+      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/{{NAME}}">Source and README</a>
+    </div>
   </header>
   <dl>
-    <div><dt>Events</dt><dd>{{EVENTS}}</dd></div>
+    <div><dt>{{TYPE}}</dt><dd>{{EVENTS}}</dd></div>
     <div><dt>Permissions</dt><dd><code>{{PERMS}}</code></dd></div>
     <div><dt>Port</dt><dd><code>{{PORT}}</code></dd></div>
   </dl>
   <section class="detail-section">
-    <h2>Good to know</h2>
+    <h2>Behavior</h2>
     <ul>{{NOTES}}</ul>
   </section>
   <section class="detail-section">
-    <h2>Install</h2>
+    <h2>Self-hosting</h2>
     <p>{{INSTALL_DESCRIPTION}}</p>
     <div class="cta-row">
-{{BINARY_DOWNLOAD}}      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/{{NAME}}">Source and README</a>
-      <a class="btn" href="../#generator">Config generator</a>
+{{BINARY_DOWNLOAD}}      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">Deployment guide</a>
     </div>
   </section>
 </main>

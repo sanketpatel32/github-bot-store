@@ -10,9 +10,9 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/default-branch-ci-watchdog.html">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#f4f7fc">
+<meta name="theme-color" content="#0b111b">
 <link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/default-branch-ci-watchdog.html">
-<link rel="stylesheet" href="../site.css?v=agent-setup">
+<link rel="stylesheet" href="../site.css?v=workbench">
 </head>
 <body>
 <nav class="site-nav" aria-label="Site navigation">
@@ -27,25 +27,28 @@
   <a class="detail-back" href="../#gallery">← Back to bot catalog</a>
   <header class="detail-hero">
     <div class="badge" aria-hidden="true">🛠️</div>
-    <span class="tag cron">cron</span>
-    <h1>default-branch-ci-watchdog</h1>
+    <p class="botname">default-branch-ci-watchdog</p>
+    <h1>Alerts you when the main branch breaks</h1>
     <p>Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run.</p>
+    <div class="cta-row">
+      <a class="btn primary" href="../#setup/default-branch-ci-watchdog">Set up this bot <span aria-hidden="true">↗</span></a>
+      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/default-branch-ci-watchdog">Source and README</a>
+    </div>
   </header>
   <dl>
-    <div><dt>Events</dt><dd>Checks default-branch push runs every hour</dd></div>
+    <div><dt>Schedule</dt><dd>Checks default-branch push runs every hour</dd></div>
     <div><dt>Permissions</dt><dd><code>actions: read, issues: write</code></dd></div>
     <div><dt>Port</dt><dd><code>8133</code></dd></div>
   </dl>
   <section class="detail-section">
-    <h2>Good to know</h2>
+    <h2>Behavior</h2>
     <ul><li>Set CI_WORKFLOW to the workflow filename, such as ci.yml</li><li>Keeps one open alert per workflow and skips canceled runs</li><li>GitHub Actions builds from a reviewed source commit</li></ul>
   </section>
   <section class="detail-section">
-    <h2>Install</h2>
-    <p>Build the bot from source or use the config generator to create a GitHub Actions workflow that builds it for you.</p>
+    <h2>Self-hosting</h2>
+    <p>Build this bot from source with Go. The deployment guide covers credentials and first-run checks.</p>
     <div class="cta-row">
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/default-branch-ci-watchdog">Source and README</a>
-      <a class="btn" href="../#generator">Config generator</a>
+      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">Deployment guide</a>
     </div>
   </section>
 </main>
