@@ -1,15 +1,29 @@
 # GitHub Bot Store
 
-A collection of small, self-hosted GitHub webhook bots written in Go. Each compiles to a **single static binary** (~5 MB, ~10 MB RAM) — built to run comfortably on the tiniest VPS, a Raspberry Pi, or a free-tier container.
+GitHub Bot Store is a collection of standalone Go bots for pull requests, issues, CI, and releases. Run a bot in GitHub Actions or on your own server. Each bot builds into a single executable with no third-party Go dependencies.
 
-**[Browse the Bot Store](https://sanketpatel32.github.io/github-bot-store/)** — full catalog with setup guides.
+**[Browse the Bot Store](https://sanketpatel32.github.io/github-bot-store/)** to pick a bot by job or permission and generate its setup.
 
-[Bot catalog review](docs/bot-catalog-review.md) covers the retired bots and the new default-branch CI watchdog.
+## Get started
 
-## The Bots
+### Run in GitHub Actions
 
-| Bot | What it does |
-|-----|--------------|
+1. Open a bot in the catalog and select **GitHub Actions**.
+2. Copy the workflow into `.github/workflows/<bot-name>.yml` in your repository. Set the values called out in the setup and keep the generated permissions.
+3. Put the workflow on the default branch. Use **Run workflow** for a scheduled bot when offered, or trigger the event the workflow listens for.
+
+The [default-branch CI watchdog](bots/default-branch-ci-watchdog) is a starting point for CI monitoring. Set `CI_WORKFLOW` to the workflow that runs on default-branch pushes. It opens one issue when CI fails and closes it after a successful retry or a newer passing run.
+
+### Run on your own server
+
+Use **Download and run** for a released Linux binary, **Build and run** when the catalog offers a source build, or **Docker Compose** to build a container. Source builds need Go 1.25 or later. Scheduled bots need a repository such as `REPO=owner/repo`. Webhook bots need a reachable HTTPS endpoint and a matching webhook secret.
+
+See the [deployment guide](docs/deploying-bots.md) for commands, credentials, and first-run checks. Try a bot locally with the [offline preview](docs/preview.md) before connecting it to GitHub.
+
+## Bots
+
+| Bot | What it does | Mode |
+| --- | --- | --- |
 | [pr-size-labeler](bots/pr-size-labeler) | When someone opens a pull request, this bot looks at how much code changed and sticks a size label on it — XS for tiny fixes, XL for monsters. Giant PRs are hard to review, so it gently nudges the author to split them. | webhook |
 | [first-touch-welcomer](bots/first-touch-welcomer) | The first time someone opens an issue or pull request in your project, this bot posts a friendly welcome comment. New contributors feel noticed instead of shouting into the void. | webhook |
 | [stale-bot](bots/stale-bot) | Hunts down issues and pull requests nobody has touched in 30 days, marks them as stale, and closes them a week later if nobody responds. Any comment resets the clock. | cron |
@@ -41,45 +55,17 @@ A collection of small, self-hosted GitHub webhook bots written in Go. Each compi
 | [project-board-sync](bots/project-board-sync) | Keeps your GitHub project board in sync automatically — new issues and PRs land on the board, status follows the work. | webhook |
 | [default-branch-ci-watchdog](bots/default-branch-ci-watchdog) | Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run. | cron |
 
-## Automations
+## Documentation
 
-- **CI** (`.github/workflows/ci.yml`) — gofmt, vet, builds all 15 bots, and smoke-tests each binary's `/healthz` on every push
-- **Release** (`.github/workflows/release.yml`) — push a `v*` tag and every bot is cross-compiled for linux/amd64 + arm64 and attached to the release, so your server never needs Go installed
+- [Deployment and troubleshooting](docs/deploying-bots.md) covers Actions, self-hosting, and what to check when a bot does not run.
+- [Permissions and webhook events](docs/permissions.md) explains how to grant each bot the access it needs.
+- [Package installation](docs/package-managers.md) and [release verification](docs/verifying-releases.md) cover Linux downloads, checksums, and signatures.
+- [Bot catalog review](docs/bot-catalog-review.md) explains which bots were retired and what replaces them.
 
-## Why Go?
+## Contributing
 
-- **Tiny footprint** — static binaries, no runtime, no dependency tree on the server
-- **Low RAM** — each bot idles at ~10 MB; run all 12 in under 150 MB
-- **One file to deploy** — `scp` the binary, run it, done
+Bot entry points live in `bots/`, and shared scheduling, webhook handling, and GitHub API code live in `shared/ghbot/`. The [manifest](manifest.json) drives the generated catalog and bot list.
 
-## Quick Start
+See the [contributing guide](CONTRIBUTING.md) for local checks, catalog updates, and the release process. For vulnerabilities, follow the [security policy](SECURITY.md).
 
-```bash
-# 1. Build any bot (Go 1.22+)
-go build -o pr-size-labeler ./bots/pr-size-labeler
-
-# 2. Configure
-cp .env.example .env   # add your token + webhook secret
-export $(grep -v '^#' .env | xargs)
-
-# 3. Run
-./pr-size-labeler     # listens on its default port
-```
-
-Then point a GitHub webhook (repo → Settings → Webhooks, or a GitHub App) at
-`http://your-server:<port>/webhook` with content type `application/json`.
-
-## Getting a Token
-
-A classic PAT with `repo` scope works for most bots:
-GitHub → Settings → Developer settings → Personal access tokens. Each bot's README
-lists the exact permissions/events it needs.
-
-## Repository Layout
-
-```
-bots/            one folder per bot, each a standalone main.go
-shared/ghbot/    shared webhook + GitHub API helpers (stdlib only)
-docs/            the GitHub Pages site
-.env.example     template for token, secret, ports
-```
+Licensed under the [MIT License](LICENSE).

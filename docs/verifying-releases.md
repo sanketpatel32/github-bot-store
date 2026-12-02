@@ -1,24 +1,32 @@
-# Verifying releases
+# Verify a release download
 
-Every release artifact is checksummed AND keyless-signed with
-[cosign](https://docs.sigstore.dev) using GitHub Actions' OIDC identity —
-no keys to manage, signatures tied to this repo's CI.
+The [release workflow](../.github/workflows/release.yml) publishes checksums and detached Cosign signatures for its bot archives. Download the archive and verification files from the same [release tag](https://github.com/sanketpatel32/github-bot-store/releases).
 
-## Verify a download
+## Check the archive
 
 ```sh
-# 1. checksums
-curl -LO https://github.com/sanketpatel32/github-bot-store/releases/latest/download/checksums.txt
-sha256sum -c checksums.txt --ignore-missing
-
-# 2. cosign signature (proves the binary came from this repo's CI)
-cosign verify-blob stale-bot-linux-amd64.tar.gz \
-  --signature stale-bot-linux-amd64.tar.gz.sig \
-  --certificate stale-bot-linux-amd64.tar.gz.pem \
-  --certificate-identity-regexp "github-bot-store" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+tag=v0.1.0
+archive=stale-bot-linux-amd64.tar.gz
+gh release download "$tag" --repo sanketpatel32/github-bot-store \
+  --pattern "$archive" --pattern checksums.txt
+sha256sum --check --ignore-missing checksums.txt
 ```
 
-Build provenance: artifacts are built ONLY by `.github/workflows/release.yml`
-on immutable tags — the workflow is in the repo, so the exact build recipe
-is auditable end to end.
+Check that the output names your chosen archive and reports `OK` before extracting it.
+
+## Check who signed it
+
+With a Cosign version that supports detached certificate and signature files, continue in the same directory. The `v0.1.0` assets encode both files in base64. [Sigstore verification guide](https://docs.sigstore.dev/cosign/verifying/verify/)
+
+```sh
+gh release download "$tag" --repo sanketpatel32/github-bot-store \
+  --pattern "$archive.sig" --pattern "$archive.pem"
+base64 -d "$archive.sig" > "$archive.signature"
+base64 -d "$archive.pem" > "$archive.certificate"
+identity="https://github.com/sanketpatel32/github-bot-store/.github/workflows/release.yml@refs/tags/$tag"
+cosign verify-blob "$archive" \
+  --signature "$archive.signature" \
+  --certificate "$archive.certificate" \
+  --certificate-identity "$identity" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
+```

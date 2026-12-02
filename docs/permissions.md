@@ -1,6 +1,8 @@
-# Permission matrix
+# Permissions and webhook events
 
-What each bot needs. Smallest scope that works — don't grant more.
+Use each bot's README for its self-hosted token requirements and webhook subscriptions. The catalog generates the Actions `permissions` block from `actions_perms` in [manifest.json](../manifest.json). Webhook events decide when the bot is called. Token permissions decide which API operations it can perform.
+
+The table below is a reference for common bots. When running in Actions, start with the generated permission block. When self-hosting, restrict the token to the target repositories and grant the documented permissions.
 
 | Bot | Webhook events | Token permissions |
 |---|---|---|
@@ -23,19 +25,7 @@ What each bot needs. Smallest scope that works — don't grant more.
 
 ## Troubleshooting
 
-**"Resource not accessible by integration"** — the GitHub Actions token is
-missing a permission. Add it to the workflow's `permissions:` block.
-
-**Bot receives webhook but does nothing** — check in order:
-1. Bot logs mention "skipping bot-authored event"? The action that triggered
-   it came from another bot — expected, see SKIP_BOT_EVENTS.
-2. `ALLOWED_REPOS` set but doesn't include this repo?
-3. Event type not in the bot's subscription list (table above)?
-4. Signature valid? A mismatch returns 401 in delivery logs on GitHub.
-
-**429 responses in webhook deliveries** — worker pool saturated under burst;
-GitHub retries automatically, or scale the bot horizontally (dedupe and
-spool make this safe).
-
-**Rate limit errors** — installation tokens get 5k req/hr per installation.
-DRY_RUN=true still consumes read quota; use ALLOWED_REPOS to reduce scan scope.
+- For `Resource not accessible by integration`, inspect the run's token permissions, repository access, and event context. Grant the permission required by the failing call.
+- If a webhook delivery succeeds but the bot takes no action, check the logs for bot-authored event skips, an `ALLOWED_REPOS` mismatch, or a subscription mismatch. Invalid signatures return `401`.
+- If a webhook returns `429`, the bot's worker queue is full. Wait for capacity to recover and redeliver the failed event from GitHub. Failed deliveries are not automatically redelivered. [GitHub webhook redelivery](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks)
+- If the GitHub API reports a rate limit, inspect the run log and the token's remaining quota. `DRY_RUN=true` skips writes but still performs reads.

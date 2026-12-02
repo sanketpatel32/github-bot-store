@@ -569,7 +569,7 @@ function openModal(bot) {
   const workflowPath = `.github/workflows/${bot.name}.yml`;
   const hints = {
     actions: bot.sourceOnly
-      ? `Set <code>BOT_STORE_COMMIT</code> to a reviewed 40-character commit SHA and <code>CI_WORKFLOW</code> to your workflow filename or ID. Save as <code>${workflowPath}</code>.`
+      ? `Set <code>CI_WORKFLOW</code> to your workflow filename or ID. Keep the pinned <code>BOT_STORE_COMMIT</code> unless you have reviewed a replacement. Save as <code>${workflowPath}</code>.`
       : `Setting it up yourself? Save the setup below as <code>${workflowPath}</code>, then push it to GitHub.`,
     binary: bot.sourceOnly ? "Run these commands on your server to build and start the bot." : "Run these commands on your server to download, check, and start the bot.",
     docker: "Save this as <code>docker-compose.yml</code> in your local copy of the bot project.",
@@ -593,7 +593,7 @@ function openModal(bot) {
     `Set up the ${bot.name} bot in the GitHub repository I have open.`,
     `Check that this is the intended repository. Add the workflow below at ${workflowPath}. If a workflow already runs this bot, update that workflow instead so the bot only runs once.`,
     "Keep any project-specific settings already in use. If a setting is missing and you cannot infer it from the repository, ask me for it. Keep tokens in GitHub secrets and reference them by name.",
-    ...(bot.sourceOnly ? ["Set CI_WORKFLOW to the workflow that runs on default-branch pushes. Pin BOT_STORE_COMMIT to the full SHA of a reviewed Bot Store commit containing this bot."] : []),
+    ...(bot.sourceOnly ? ["Set CI_WORKFLOW to the workflow that runs on default-branch pushes. Keep the pinned BOT_STORE_COMMIT unless updating to another reviewed full commit SHA containing this bot."] : []),
     "Check the workflow against the repository’s GitHub Actions rules. Tell me what you changed and one way to test the bot after the workflow reaches the default branch. Leave the change ready for me to review.",
     "",
     "Workflow:",
@@ -729,8 +729,8 @@ ${triggers}
 permissions:
 ${perms}
 ${bot.schedule ? 'concurrency: { group: "${{ github.workflow }}" }\n' : ""}${bot.sourceOnly ? `env:
-  # Set a reviewed 40-character commit SHA from the public Bot Store repository.
-  BOT_STORE_COMMIT: REPLACE_WITH_REVIEWED_COMMIT_SHA
+  # Update this pin only after reviewing the new Bot Store source commit.
+  BOT_STORE_COMMIT: "d8d09c9531f9b019e6700f0b748ae1524571c315"
 ` : ""}jobs:
   run:
     runs-on: ubuntu-latest

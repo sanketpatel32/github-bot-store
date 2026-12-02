@@ -8,9 +8,11 @@ If an older alert links to a run that GitHub no longer retains, the bot reports 
 
 ## Run in GitHub Actions
 
-Choose **Alerts you when the main branch breaks** in the Bot Store, then copy the GitHub Actions setup. Set `CI_WORKFLOW` to the filename under `.github/workflows/` that runs on pushes to your default branch, such as `ci.yml`, or to its quoted numeric ID. Set `BOT_STORE_COMMIT` to the full 40-character SHA of a reviewed commit in this public repository that contains the watchdog. Save the generated workflow on the default branch. GitHub runs the check hourly at minute 17. You can also run it from the Actions tab.
+1. Open the watchdog in the [Bot Store](https://sanketpatel32.github.io/github-bot-store/) and copy its **GitHub Actions** setup.
+2. Set `CI_WORKFLOW` to the workflow filename under `.github/workflows/`, such as `ci.yml`, or its quoted numeric ID. Choose the workflow that runs on pushes to your default branch.
+3. Save the YAML as `.github/workflows/default-branch-ci-watchdog.yml` on your default branch. The schedule is hourly at minute 17 UTC. To check the setup immediately, open **Actions** and select **Run workflow**.
 
-The workflow fetches the public source at the pinned commit without repository credentials. It builds the bot and serializes its runs. Each sweep uses the repository token with Actions read and Issues write permissions.
+The generated workflow pins `BOT_STORE_COMMIT` to a reviewed revision in the public Bot Store repository. Keep the pin unless you are upgrading to another reviewed commit that contains the watchdog. The workflow fetches the source without repository credentials, builds the bot, and serializes its runs. Each sweep uses the repository token with Actions read and Issues write permissions.
 
 ## Run on your server
 
