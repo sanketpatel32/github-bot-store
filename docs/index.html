@@ -3,22 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta property="og:title" content="github-bot-store — tiny self-hosted GitHub automation bots">
-<meta property="og:description" content="30 zero-dependency Go bots for PR triage, reviews, releases and CI — single 5MB binaries that idle at 6MB RAM.">
+<meta property="og:title" content="GitHub Bot Store — Let a bot handle it">
+<meta name="description" content="Try open-source GitHub bots for pull requests, issues, and CI. Pick a bot and copy its setup.">
+<meta property="og:description" content="Try open-source GitHub bots for pull requests, issues, and CI. Pick a bot and copy its setup.">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
-<meta name="theme-color" content="#f4f7fc">
-<title>GitHub Bot Store — tiny self-hosted automation</title>
-<link rel="stylesheet" href="site.css?v=agent-setup">
+<meta name="theme-color" content="#182823">
+<title>GitHub Bot Store — Let a bot handle it</title>
+<link rel="stylesheet" href="site.css?v=try-a-bot">
 </head>
 <body>
+<a class="skip-link" href="#gallery">Skip to the bot catalog</a>
 <nav class="site-nav" aria-label="Site navigation">
   <div class="container">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">&gt;_</span> GitHub Bot Store</a>
     <div class="navlinks">
       <a href="#gallery">Browse bots</a>
-      <a href="#demo">Demo</a>
-      <a href="#generator">Set up a bot</a>
+      <a href="#demo">Try a bot</a>
       <a class="gh-btn" href="https://github.com/sanketpatel32/github-bot-store"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> GitHub</a>
     </div>
   </div>
@@ -27,30 +28,40 @@
 <header class="landing">
   <div class="container landing-inner">
     <div class="landing-copy">
-      <h1 data-enter>Free bots for your <em>GitHub project.</em></h1>
-      <p class="landing-summary" data-enter>A bot is a small program that does a job for you. Let it label bug reports, remind people to review code, or write release notes.</p>
+      <h1 data-enter>Let a bot<br> <em>handle it.</em></h1>
+      <p class="landing-summary" data-enter>Label large pull requests, sort bug reports, and catch broken CI. Try a bot here, then add it to your GitHub repo.</p>
       <div class="cta-row" data-enter>
-        <a class="btn landing-primary" href="#gallery">Find a bot <span aria-hidden="true">↓</span></a>
-        <a class="btn landing-secondary" href="#how">How to run a bot <span aria-hidden="true">↓</span></a>
+        <a class="btn landing-primary" href="#gallery">Browse <span id="botcount">30</span> bots <span class="arrow" aria-hidden="true">↓</span></a>
       </div>
-      <p class="landing-kicker" data-enter><strong id="botcount">30</strong> bots · Open source · Run in GitHub or on your own server</p>
+      <p class="landing-kicker" data-enter>Open source. Runs in GitHub Actions or on your own server.</p>
     </div>
-    <section class="landing-stage" id="demo" aria-label="Bot demo" data-enter>
-      <button class="btn demo-toggle" id="demo-toggle" type="button" aria-expanded="false" aria-controls="demo-panel" hidden>See a bot handle a bug report <span aria-hidden="true">⌄</span></button>
-      <div class="demo-wrap" id="demo-panel">
+    <section class="landing-stage" id="demo" aria-labelledby="demo-title" data-enter>
+      <div class="demo-wrap" data-moment="bot-example">
         <div class="demo-bar">
-          <h2 id="demo-title">Example bot run</h2>
-          <button class="btn" id="replaydemo" type="button">Replay <span aria-hidden="true">↻</span></button>
+          <h2 id="demo-title">Try a bot</h2>
+          <span class="demo-kind">Interactive example</span>
         </div>
-        <div class="demo-story">
+        <div class="demo-choices" role="group" aria-label="Example to try">
+          <button type="button" data-example="pr" aria-pressed="true">Large pull request</button>
+          <button type="button" data-example="issue" aria-pressed="false">Bug report</button>
+          <button type="button" data-example="ci" aria-pressed="false">Broken CI</button>
+        </div>
+        <div class="demo-story" aria-live="polite">
           <div class="gh-issue">
-            <p class="ghi-num">New bug report · #482</p>
-            <div class="ghi-head"><b>Crash when uploading large files</b></div>
-            <p class="ghi-body">Uploads larger than 50 MB crash the app. There’s no error message.</p>
+            <p class="ghi-num" id="example-event">Pull request #128</p>
+            <p class="ghi-head" id="example-title">Add bulk CSV export</p>
+            <p class="ghi-body" id="example-detail">8 files changed · 1,280 lines added and removed</p>
           </div>
-          <div class="demo-feed" id="demofeed" aria-label="Bot actions" aria-live="polite" aria-relevant="additions">
-            <noscript><p class="ghi-body">Enable JavaScript to replay the bot responses.</p></noscript>
+          <div class="demo-feed">
+            <span class="demoji" aria-hidden="true">↳</span>
+            <div>
+              <p class="demo-outcome"><span id="example-action">Applied label</span> <span class="dlabel" id="example-label">size/XL</span></p>
+              <p class="dbotname" id="example-bot">pr-size-labeler</p>
+            </div>
           </div>
+        </div>
+        <div class="demo-footer">
+          <button class="btn primary" id="example-setup" type="button" aria-haspopup="dialog">Set up this bot <span aria-hidden="true">↗</span></button>
         </div>
       </div>
     </section>
@@ -58,19 +69,21 @@
 </header>
 
 <main class="container">
-  <section class="catalog" id="gallery" aria-labelledby="catalog-title">
+  <section class="catalog" id="gallery" aria-labelledby="catalog-title" tabindex="-1">
     <header class="browse-head">
-      <h2 class="section" id="catalog-title">Find the right bot</h2>
-      <p class="sub">Search by name or job. Every bot can run in GitHub Actions.</p>
+      <h2 class="section" id="catalog-title">What do you want to automate?</h2>
     </header>
     <div class="catalog-layout">
       <div class="controls" role="search" aria-label="Bot catalog">
-        <label class="search-wrap">
+        <div class="search-field">
+          <label for="search">Search bots</label>
+          <div class="search-wrap">
           <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
             <circle cx="8.5" cy="8.5" r="5.25"/><path d="m12.5 12.5 4 4"/>
           </svg>
-          <input id="search" type="search" aria-label="Search bots" placeholder="Search bots">
-        </label>
+            <input id="search" type="search" placeholder="Try “labels” or “CI”">
+          </div>
+        </div>
         <details class="permission-options" id="permission-options">
           <summary class="btn">More filters <span id="active-filter" hidden>1</span><span class="filter-arrow" aria-hidden="true">⌄</span></summary>
           <div class="permission-choice">
@@ -97,36 +110,27 @@
           <p>No bots match the current search and filters.</p>
           <button class="btn" id="clear-filters" type="button">Clear filters</button>
         </div>
-        <noscript><p class="sub">Enable JavaScript to search the catalog, or <a href="https://github.com/sanketpatel32/github-bot-store#the-bots">browse the bots on GitHub</a>.</p></noscript>
+        <noscript><p class="sub"><a href="https://github.com/sanketpatel32/github-bot-store#bots">Browse the bots on GitHub</a>.</p></noscript>
       </div>
     </div>
   </section>
 
-  <section class="content-section" id="how" data-reveal>
-    <h2 class="section">How to run a bot</h2>
-    <div class="steps">
-      <div class="step"><h3>GitHub Actions</h3><p>Add a setup file to your project. GitHub runs the bot when something happens or at a time you choose.</p></div>
-      <div class="step"><h3>Download the program</h3><p>Run the bot on your own server. GitHub can tell it when something changes, or you can run it on a schedule.</p></div>
-      <div class="step"><h3>Docker Compose</h3><p>Run the bot in a Docker container on a computer you manage.</p></div>
-    </div>
-  </section>
-
-  <section class="content-section" id="generator" tabindex="-1" data-reveal>
-    <h2 class="section">Create a setup file</h2>
-    <p class="sub">Pick a bot and where you want to run it. Then copy the setup instructions.</p>
+  <details class="content-section" id="generator">
+    <summary>Standalone setup generator</summary>
     <div class="generator-panel">
       <div class="generator-controls">
         <select id="genbot" aria-label="Choose a bot"></select>
         <select id="genmode" aria-label="Choose a deployment style">
-          <option value="binary">Binary + systemd</option>
-          <option value="docker">Docker Compose</option>
           <option value="actions">GitHub Actions</option>
+          <option value="binary">Self-hosted executable</option>
+          <option value="docker">Docker Compose</option>
         </select>
         <button id="gencopy" class="btn primary" type="button">Copy setup</button>
       </div>
+      <p class="copy-status" id="genstatus" role="status"></p>
       <pre id="genout" tabindex="0" aria-label="Generated configuration"></pre>
     </div>
-  </section>
+  </details>
 </main>
 
 <dialog id="modal" aria-labelledby="modal-title" closedby="any">
@@ -137,8 +141,8 @@
   <div class="container footer-inner">
     <span>GitHub Bot Store · MIT licensed</span>
     <div class="footer-links">
-      <a href="#demo">Bot demo</a>
-      <a href="#generator">Set up a bot</a>
+      <a id="how" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md">Deployment guide</a>
+      <a href="#generator">Setup generator</a>
       <a href="https://github.com/sanketpatel32/github-bot-store">Source on GitHub</a>
     </div>
   </div>
@@ -321,17 +325,6 @@ const activeFilter = document.getElementById("active-filter");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 document.getElementById("botcount").textContent = BOTS.length;
 
-if (!reducedMotion.matches && "IntersectionObserver" in window) {
-  const reveal = new IntersectionObserver((entries, observer) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      entry.target.classList.add("is-revealed");
-      observer.unobserve(entry.target);
-    }
-  }, { threshold: 0.12 });
-  document.querySelectorAll("[data-reveal]").forEach(section => reveal.observe(section));
-}
-
 if (!("closedBy" in HTMLDialogElement.prototype)) {
   let pressedOutside = false;
   const isBackdrop = event => {
@@ -370,7 +363,6 @@ const groups = CATEGORIES.map(cat => {
   const grid = section.querySelector(".grid");
   const cards = bots.map(bot => {
     const card = document.createElement("article");
-    const needsSettings = bot.requiredEnv.some(key => key !== "REPO");
     card.className = "card";
     card.style.setProperty("--card-accent", bot.accent);
     card.innerHTML = `
@@ -383,8 +375,8 @@ const groups = CATEGORIES.map(cat => {
       </div>
       <p class="description">${bot.desc}</p>
       <div class="meta">
-        <span class="tag ${needsSettings ? "extra-settings" : ""}">${needsSettings ? "Extra settings needed" : "No extra workflow inputs"}</span>
-        <button class="card-action" type="button" aria-haspopup="dialog" aria-label="View setup: ${bot.name}">View setup <span aria-hidden="true">›</span></button>
+        <span class="tag">${bot.type === "cron" ? "Scheduled" : "Runs on events"}</span>
+        <button class="card-action" type="button" aria-haspopup="dialog" aria-label="Set up ${bot.name}">Set up <span aria-hidden="true">↗</span></button>
       </div>`;
     card.querySelector("button").onclick = () => openModal(bot);
     grid.appendChild(card);
@@ -423,7 +415,7 @@ function render() {
   }
   emptyMsg.hidden = shown > 0;
   catnav.parentElement.hidden = shown === 0;
-  resultCount.textContent = `${shown} of ${BOTS.length} bots`;
+  resultCount.textContent = `${shown} ${shown === 1 ? "bot" : "bots"}`;
 }
 
 search.addEventListener("input", render);
@@ -435,225 +427,161 @@ document.getElementById("clear-filters").onclick = () => {
   search.focus();
 };
 
-async function copyText(button, value) {
-  if (button.getAttribute("aria-disabled") === "true") return;
+async function copyText(button, value, status, preview) {
+  if (button.hasAttribute("data-copied")) return;
   const label = button.textContent;
-  button.setAttribute("aria-disabled", "true");
   try {
     await navigator.clipboard.writeText(value);
-    button.textContent = "Copied!";
+    button.textContent = "Copied";
     button.dataset.copied = "";
+    if (status) status.textContent = "Copied to clipboard.";
+    setTimeout(() => {
+      button.textContent = label;
+      delete button.dataset.copied;
+    }, 1500);
   } catch {
-    button.textContent = "Copy failed";
+    let text = preview?.querySelector("pre") || document.getElementById("genout");
+    if (preview instanceof HTMLDetailsElement && text.textContent === value) preview.open = true;
+    if (text.textContent !== value) {
+      const fallback = button.parentElement.querySelector(".copy-fallback") || document.createElement("textarea");
+      fallback.className = "copy-fallback";
+      fallback.readOnly = true;
+      fallback.setAttribute("aria-label", "Setup text to copy");
+      fallback.value = value;
+      button.after(fallback);
+      text = fallback;
+    }
+    text.focus();
+    if (text instanceof HTMLTextAreaElement) text.select();
+    else {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+    }
+    if (status) status.textContent = "Automatic copy is unavailable. Copy the selected text.";
   }
-  setTimeout(() => {
-    button.textContent = label;
-    button.removeAttribute("aria-disabled");
-    delete button.dataset.copied;
-  }, 1500);
 }
 
-const EVENT_WORDS = {
-  pull_request: "pull requests being opened or updated",
-  issues: "new issues being opened",
-  push: "code being pushed",
-  check_run: "CI checks finishing",
-  check_suite: "CI finishing",
-  schedule: "a daily timer",
-  issue_comment: "comments",
-  release: "releases being published",
-  discussion: "new discussions",
-  pull_request_review: "reviews being submitted",
+const testActions = {
+  pull_request: "open a pull request",
+  issues: "open a new issue",
+  push: "push a commit",
+  check_run: "run a CI check",
+  check_suite: "run a CI check",
+  issue_comment: "comment on an issue",
+  release: "wait for the next release",
+  discussion: "start a discussion",
+  pull_request_review: "submit a pull request review",
 };
-function humanEvents(bot) {
-  const evs = bot.ghEvents || [];
-  if (!evs.length) return "a daily timer";
-  return evs.map(e => EVENT_WORDS[e] || e).join(", ");
-}
+
 function openModal(bot) {
-  const isCron = bot.type === "cron";
-  const buildCmd = bot.sourceOnly ? buildConfig(bot, "binary") : isCron
-    ? `go build -o ${bot.name} ./bots/${bot.name}\nexport GITHUB_TOKEN=ghp_... REPO=owner/repo\n./${bot.name}   # health endpoint on :${bot.port}`
-    : `go build -o ${bot.name} ./bots/${bot.name}\nexport GITHUB_TOKEN=ghp_... WEBHOOK_SECRET=...\n./${bot.name}   # listens on :${bot.port}`;
-  const installCmd = `curl -L https://github.com/sanketpatel32/github-bot-store/releases/latest/download/${bot.name}-linux-amd64.tar.gz | tar xz\nchmod +x ${bot.name}-linux-amd64\n./${bot.name}-linux-amd64`;
-  const scheduleHelp = bot.schedule
-    ? bot.events + "."
-    : "Copy the job from <code>.github/workflows/bots-cron.yml</code> to run it nightly on GitHub.";
-  const setupSection = isCron
-    ? `<h2>Scheduling</h2>
-    <ul>
-      <li>This bot runs on a schedule, not webhooks: it sweeps your repo periodically.</li>
-      <li>${scheduleHelp}</li>
-      <li>To run it on your server, use the commands in the setup panel.</li>
-      <li>Permissions: <code>${bot.perms}</code></li>
-    </ul>`
-    : `<h2>Webhook setup</h2>
-    <ul>
-      <li>URL: <code>http://your-server:${bot.port}/webhook</code> · content type <code>application/json</code></li>
-      <li>Events: <b>${bot.events}</b></li>
-      <li>Permissions: <code>${bot.perms}</code></li>
-      <li>Zero-server option: run it as a GitHub Action instead — see <code>.github/workflows/bots-*.yml</code></li>
-    </ul>`;
-  const evList = (bot.ghEvents || []).map(e => `<code>${e}</code>`).join(" ") || "<code>schedule</code>";
-  const permList = bot.actionsPerms
-    ? Object.entries(bot.actionsPerms).map(([k,v]) => `<code>${k}: ${v}</code>`).join(" ")
-    : `<code>${bot.perms}</code>`;
-  const envList = (bot.requiredEnv || []).length
-    ? bot.requiredEnv.map(e => `<code>${e}</code>`).join(" ")
-    : "nothing beyond GITHUB_TOKEN";
+  const workflowPath = `.github/workflows/${bot.name}.yml`;
+  const settings = bot.requiredEnv.filter(key => key !== "REPO");
+  const actionsConfig = buildConfig(bot, "actions");
+  const permissions = Object.entries(bot.actionsPerms).map(([key, value]) => `<code>${key}: ${value}</code>`).join(" ");
+  const firstEvent = testActions[bot.ghEvents[0]];
+  const next = bot.ghEvents.includes("schedule")
+    ? "Commit it to your default branch. Open Actions and select Run workflow to try it."
+    : `Commit it to your default branch, then ${firstEvent || "trigger an event listed in the workflow"}.`;
+  const setupDetail = bot.sourceOnly
+    ? "Set <code>CI_WORKFLOW</code> to the workflow you want to watch, such as <code>ci.yml</code>."
+    : settings.length ? `Set ${settings.map(key => `<code>${key}</code>`).join(", ")} for your repo.` : "";
   modalContent.innerHTML = `
-    <div class="mhead">
+    <header class="mhead">
       <div>
         <p class="botname">${bot.name}</p>
-        <h1 id="modal-title"><span aria-hidden="true">${bot.emoji}</span> ${bot.title || bot.name}</h1>
+        <h2 id="modal-title">${bot.title || bot.name}</h2>
       </div>
-      <form method="dialog"><button id="close" class="btn" aria-label="Close bot details" autofocus>×</button></form>
-    </div>
+      <form method="dialog"><button id="close" class="btn" aria-label="Close setup">×</button></form>
+    </header>
     <div class="mmain">
-      <section class="modal-overview" aria-label="About this bot">
-        <p class="desc">${bot.desc}</p>
-        <div class="facts">
-          <p class="fact">${bot.schedule ? `<b>${bot.events}</b>` : `Watches for <b>${humanEvents(bot)}</b>`}</p>
-          <p class="fact">Workflow permissions <b>${permList || "none required"}</b></p>
-        </div>
-        <h2>Good to know</h2>
-        <ul>${bot.notes.map(n => `<li>${n}</li>`).join("")}</ul>
-      </section>
+      <p class="desc">${bot.desc}</p>
       <section class="modal-setup" aria-labelledby="modal-setup-title">
-        <h2 id="modal-setup-title">Set up this bot</h2>
-        <div class="setup-options" role="group" aria-label="Setup options">
-          <button class="btn" type="button" data-mode="actions" aria-controls="setup-panel">GitHub Actions</button>
-          <button class="btn" type="button" data-mode="binary" aria-controls="setup-panel">${bot.sourceOnly ? "Build and run" : "Download and run"}</button>
-          <button class="btn" type="button" data-mode="docker" aria-controls="setup-panel">Docker Compose</button>
-          <button class="btn" type="button" data-mode="guide" aria-controls="technical-guide">Server guide</button>
-        </div>
-        <div class="setup-panel" id="setup-panel">
-          <div class="setup-output">
-            <div class="setup-actions">
-              <button class="btn primary" id="modal-agent-copy" type="button" aria-describedby="agent-help">Copy agent prompt</button>
-              <button class="btn" id="modal-copy" type="button">Copy setup</button>
-            </div>
-            <p class="setup-intro" id="agent-help">Open your GitHub project in your coding agent, then paste the prompt there.</p>
-            <p class="setup-intro" id="setup-hint"></p>
-            <pre id="modal-config" tabindex="0" aria-label="Generated setup"></pre>
-          </div>
-        </div>
-        <div class="technical-guide" id="technical-guide" role="region" aria-label="Self-hosting and technical guide" tabindex="0" hidden>
-            ${bot.sourceOnly ? "" : `<h2>Download prebuilt binary</h2>
-            <div class="codewrap"><button class="btn" data-copy="install" type="button">Copy install command</button><pre tabindex="0" aria-label="Install command">${installCmd}</pre></div>
-            <ul><li>amd64 and arm64 tarballs on every release, with <code>checksums.txt</code>: verify before deploying.</li></ul>`}
-
-            <h2>${bot.sourceOnly ? "Build from source" : "Or build from source"}</h2>
-            <div class="codewrap"><button class="btn" data-copy="build" type="button">Copy build command</button><pre tabindex="0" aria-label="Build command">${buildCmd}</pre></div>
-
-            ${setupSection}
-
-            <h2>Exact permissions &amp; events</h2>
-            <ul>
-              <li>Events: ${evList}</li>
-              <li>Permissions: ${permList}</li>
-              <li>Extra configuration: ${envList}</li>
-              <li>Port: <code>${bot.port}</code> · <a href="bots/${bot.name}.html">detail page</a> · <a href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/${bot.name}">source &amp; README</a></li>
-            </ul>
-        </div>
+        <h3 id="modal-setup-title">Add to GitHub Actions</h3>
+        <ol class="setup-steps">
+          <li>Copy the workflow into <code>${workflowPath}</code> in your repo.</li>
+          ${setupDetail ? `<li>${setupDetail}</li>` : ""}
+          <li>${next}</li>
+        </ol>
+        <button class="btn primary" id="modal-copy" type="button" autofocus>Copy workflow</button>
+        <p class="copy-status" id="copy-status" role="status"></p>
+        <details class="config-preview" id="action-preview">
+          <summary>View workflow</summary>
+          <pre id="modal-config" tabindex="0" aria-label="GitHub Actions workflow"></pre>
+        </details>
       </section>
+      <details class="setup-details">
+        <summary>Other ways to set up</summary>
+        <div class="alternate-setup">
+          <button class="btn" id="modal-agent-copy" type="button">Copy prompt for a coding agent</button>
+          <p class="setup-intro">Paste the prompt into your coding agent with the target repo open.</p>
+          <div class="alternate-controls">
+            <label for="server-mode">Self-hosting</label>
+            <select id="server-mode">
+              <option value="binary">${bot.sourceOnly ? "Build from source" : "Download executable"}</option>
+              <option value="docker">Docker Compose</option>
+            </select>
+            <button class="btn" id="server-copy" type="button">Copy server setup</button>
+          </div>
+          <pre id="server-config" tabindex="0" aria-label="Server setup"></pre>
+          <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">Self-hosting guide</a>
+        </div>
+      </details>
+      <details class="setup-details">
+        <summary>Permissions and bot details</summary>
+        <div class="bot-details">
+          <p>GitHub Actions access ${permissions}</p>
+          <p>${bot.events}</p>
+          <ul>${bot.notes.map(note => `<li>${note}</li>`).join("")}</ul>
+          <a href="bots/${bot.name}.html">Bot details</a>
+          <a href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/${bot.name}">Source and README</a>
+        </div>
+      </details>
     </div>`;
-  const modeChoices = [...modalContent.querySelectorAll(".setup-options button")];
-  const setupPanel = modalContent.querySelector("#setup-panel");
-  const technicalGuide = modalContent.querySelector("#technical-guide");
-  const setupHint = modalContent.querySelector("#setup-hint");
-  const modalConfig = modalContent.querySelector("#modal-config");
-  const modalCopy = modalContent.querySelector("#modal-copy");
-  const agentCopy = modalContent.querySelector("#modal-agent-copy");
-  const agentHelp = modalContent.querySelector("#agent-help");
-  const workflowPath = `.github/workflows/${bot.name}.yml`;
-  const hints = {
-    actions: bot.sourceOnly
-      ? `Set <code>CI_WORKFLOW</code> to your workflow filename or ID. Keep the pinned <code>BOT_STORE_COMMIT</code> unless you have reviewed a replacement. Save as <code>${workflowPath}</code>.`
-      : `Setting it up yourself? Save the setup below as <code>${workflowPath}</code>, then push it to GitHub.`,
-    binary: bot.sourceOnly ? "Run these commands on your server to build and start the bot." : "Run these commands on your server to download, check, and start the bot.",
-    docker: "Save this as <code>docker-compose.yml</code> in your local copy of the bot project.",
-  };
-  function showMode(mode) {
-    const showGuide = mode === "guide";
-    for (const button of modeChoices) button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
-    setupPanel.hidden = showGuide;
-    technicalGuide.hidden = !showGuide;
-    agentCopy.hidden = agentHelp.hidden = mode !== "actions";
-    if (showGuide) technicalGuide.scrollTop = 0;
-    else {
-      setupHint.innerHTML = hints[mode];
-      modalConfig.textContent = buildConfig(bot, mode);
-      modalConfig.scrollTop = 0;
-    }
-  }
-  for (const button of modeChoices) button.onclick = () => showMode(button.dataset.mode);
-  modalCopy.onclick = () => copyText(modalCopy, modalConfig.textContent);
-  agentCopy.onclick = () => copyText(agentCopy, [
-    `Set up the ${bot.name} bot in the GitHub repository I have open.`,
-    `Check that this is the intended repository. Add the workflow below at ${workflowPath}. If a workflow already runs this bot, update that workflow instead so the bot only runs once.`,
-    "Keep any project-specific settings already in use. If a setting is missing and you cannot infer it from the repository, ask me for it. Keep tokens in GitHub secrets and reference them by name.",
-    ...(bot.sourceOnly ? ["Set CI_WORKFLOW to the workflow that runs on default-branch pushes. Keep the pinned BOT_STORE_COMMIT unless updating to another reviewed full commit SHA containing this bot."] : []),
-    "Check the workflow against the repository’s GitHub Actions rules. Tell me what you changed and one way to test the bot after the workflow reaches the default branch. Leave the change ready for me to review.",
+  const preview = modalContent.querySelector("#action-preview");
+  const status = modalContent.querySelector("#copy-status");
+  preview.querySelector("pre").textContent = actionsConfig;
+  const copy = modalContent.querySelector("#modal-copy");
+  copy.onclick = () => copyText(copy, actionsConfig, status, preview);
+  const agent = modalContent.querySelector("#modal-agent-copy");
+  agent.onclick = () => copyText(agent, [
+    `Add the ${bot.name} workflow to the GitHub repo I have open at ${workflowPath}. Update any existing setup for this bot instead of adding a duplicate.`,
+    "Keep project-specific settings, use references to GitHub secrets, and ask me for any required setting you cannot infer.",
+    "Leave the change ready for review and explain how to test it after it reaches the default branch.",
     "",
-    "Workflow:",
-    modalConfig.textContent,
-  ].join("\n"));
-  showMode("actions");
-  for (const button of modalContent.querySelectorAll("[data-copy]")) {
-    button.onclick = () => copyText(button, button.dataset.copy === "install" ? installCmd : buildCmd);
-  }
+    actionsConfig,
+  ].join("\n"), status, preview);
+  const mode = modalContent.querySelector("#server-mode");
+  const serverConfig = modalContent.querySelector("#server-config");
+  const serverCopy = modalContent.querySelector("#server-copy");
+  mode.onchange = () => { serverConfig.textContent = buildConfig(bot, mode.value); };
+  mode.onchange();
+  serverCopy.onclick = () => copyText(serverCopy, serverConfig.textContent, status, serverConfig.parentElement);
   modal.showModal();
   modal.scrollTop = 0;
 }
 
-// ---------- live demo: watch three bots react to one issue ----------
-(function () {
-  const feed = document.getElementById("demofeed");
-  const issue = document.querySelector("#demo .gh-issue");
-  const replay = document.getElementById("replaydemo");
-  const toggle = document.getElementById("demo-toggle");
-  if (!feed || !issue || !replay) return;
-  if (toggle) {
-    toggle.hidden = false;
-    toggle.onclick = () => {
-      toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
-    };
-  }
-  const script = [
-    { t: "+3s", emoji: "👋", bot: "first-touch-welcomer", html: "Said hello to someone new" },
-    { t: "+5s", emoji: "🏷️", bot: "keyword-issue-labeler", html: 'Added the <span class="dlabel">bug</span> label' },
-    { t: "+8s", emoji: "📋", bot: "issue-form-validator", html: "Asked how to make the crash happen again" },
-  ];
-  let timers = [];
-  function addEvent(ev) {
-    const div = document.createElement("div");
-    div.className = "devt";
-    div.innerHTML = `<div class="dbox">
-      <span class="demoji" aria-hidden="true">${ev.emoji}</span>
-      <div><b>${ev.html}</b><span class="dbotname">${ev.bot}</span></div>
-      <span class="dt" aria-hidden="true">${ev.t}</span>
-    </div>`;
-    feed.appendChild(div);
-  }
-  function play(delay = 90) {
-    timers.forEach(clearTimeout);
-    timers = [];
-    feed.replaceChildren();
-    if (reducedMotion.matches) script.forEach(addEvent);
-    else timers = script.map((event, i) => setTimeout(() => addEvent(event), delay + i * 700));
-  }
-  if (!("IntersectionObserver" in window)) {
-    play();
-    replay.onclick = () => play();
-    return;
-  }
-  const io = new IntersectionObserver(entries => {
-    if (entries.some(entry => entry.isIntersecting)) { io.disconnect(); play(650); }
-  }, { threshold: 0.3 });
-  io.observe(issue);
-  replay.onclick = () => { io.disconnect(); play(); };
-})();
+const examples = {
+  pr: ["Pull request #128", "Add bulk CSV export", "8 files changed · 1,280 lines added and removed", "Applied label", "size/XL", "pr-size-labeler"],
+  issue: ["New issue #482", "Crash when uploading large files", "Uploads over 50 MB fail without an error message.", "Applied label", "bug", "keyword-issue-labeler"],
+  ci: ["Workflow run #91", "CI failed on the default branch", "The test job failed after a push to main.", "Opened issue", "CI failed", "default-branch-ci-watchdog"],
+};
+const exampleButtons = [...document.querySelectorAll("[data-example]")];
+const exampleFields = ["event", "title", "detail", "action", "label", "bot"]
+  .map(key => document.getElementById("example-" + key));
+let example = examples.pr;
+for (const button of exampleButtons) {
+  button.onclick = () => {
+    example = examples[button.dataset.example];
+    for (const choice of exampleButtons) choice.setAttribute("aria-pressed", String(choice === button));
+    exampleFields.forEach((field, index) => { field.textContent = example[index]; });
+    if (!reducedMotion.matches) {
+      document.querySelector(".demo-feed").animate([{ opacity: .65 }, { opacity: 1 }], { duration: 150 });
+    }
+  };
+}
+document.getElementById("example-setup").onclick = () => openModal(BOTS.find(bot => bot.name === example[5]));
 
 render();
 
@@ -778,7 +706,13 @@ function renderGen() {
 genbot.onchange = renderGen;
 genmode.onchange = renderGen;
 const genCopy = document.getElementById("gencopy");
-genCopy.onclick = () => copyText(genCopy, genout.textContent);
+genCopy.onclick = () => copyText(genCopy, genout.textContent, document.getElementById("genstatus"));
+const generator = document.getElementById("generator");
+function openLinkedGenerator() {
+  if (location.hash === "#generator") generator.open = true;
+}
+window.addEventListener("hashchange", openLinkedGenerator);
+openLinkedGenerator();
 renderGen();
 
 </script>
