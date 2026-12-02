@@ -27,7 +27,7 @@ a { color: var(--accent); text-underline-offset: .18em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 [hidden] { display: none !important; }
 .container { inline-size: min(83rem, calc(100% - clamp(2rem, 6vw, 7rem))); margin-inline: auto; }
-html { scroll-padding-block-start: 5.5rem; accent-color: var(--accent); }
+html { scroll-padding-block-start: 5.5rem; scrollbar-gutter: stable; accent-color: var(--accent); }
 ::selection { background: var(--accent); color: var(--on-accent); }
 .skip-link { position: fixed; z-index: 3; top: .5rem; left: 1rem; padding: .65rem .9rem; border-radius: .38rem; background: var(--surface); font-weight: 700; transform: translateY(-150%); }
 .skip-link:focus { transform: none; }
@@ -182,34 +182,37 @@ select { min-width: 0; min-height: 2.85rem; padding: .5rem .65rem; border: 1px s
 .generator-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin-bottom: .85rem; }
 .generator-controls label { display: grid; min-width: 0; gap: .26rem; color: var(--muted); font-size: .83rem; font-weight: 650; }
 .generator-controls label:first-child { flex: 1 1 15rem; }
+.generator-help { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: .5rem; font-size: .88rem; }
 pre { overflow-x: auto; border: 1px solid var(--border); border-radius: .55rem; background: var(--bg); color: var(--text); padding: 1rem; font-size: .8rem; line-height: 1.65; }
+#genout { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-#modal { width: min(100% - 1.25rem, 42rem); max-height: calc(100dvh - 1.25rem); padding: 0; border: 1px solid var(--control-border); border-radius: .9rem; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px var(--shadow); overscroll-behavior: contain; scroll-padding-block-start: 6rem; }
-html:has(#modal[open]) { overflow: hidden; }
-#modal::backdrop { background: var(--backdrop); }
-.mhead { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: .7rem; padding: 1.1rem 1.35rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-.mhead h2 { margin-top: .25rem; font-size: clamp(1.3rem, 1.05rem + 1.1vw, 1.85rem); line-height: 1.15; letter-spacing: -.045em; }
+#modal { width: min(100% - 1.25rem, 38rem); max-height: calc(100dvh - 1.25rem); padding: 0; border: 1px solid var(--control-border); border-radius: .85rem; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px var(--shadow); scroll-padding-block-start: 6rem; }
+#modal:modal { overscroll-behavior: contain; }
+html:has(#modal:modal) { overflow: hidden; }
+#modal::backdrop { background: var(--backdrop); overflow: hidden; overscroll-behavior: contain; }
+.mhead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+.mhead h1 { min-width: 0; font-size: clamp(1.2rem, 1rem + 1vw, 1.55rem); line-height: 1.25; letter-spacing: -.03em; }
+.mhead code { font-size: .88em; letter-spacing: -.035em; }
 #close { min-width: 2.75rem; min-height: 2.75rem; padding: 0; font-size: 1.35rem; }
-.mmain { display: grid; gap: .8rem; min-width: 0; padding: 1.15rem 1.35rem 1.35rem; }
-.mmain .desc, .setup-intro, .setup-steps, .bot-details { color: var(--muted); }
-.modal-setup { min-width: 0; padding: clamp(.85rem, 2.7vw, 1.2rem); border: 1px solid var(--border); border-radius: .65rem; background: var(--bg); }
-.modal-setup h3 { font-size: 1.06rem; letter-spacing: -.025em; }
-.setup-steps { margin: .4rem 0 .95rem; padding-left: 1.25rem; font-size: .9rem; }
+.mmain { display: grid; gap: .8rem; min-width: 0; padding: 1rem 1.25rem .65rem; }
+.mmain .desc, .setup-steps { color: var(--muted); }
+.mmain .desc { font-size: .92rem; }
+.modal-setup { min-width: 0; padding: clamp(.7rem, 2.1vw, 1rem); border: 1px solid var(--border); border-radius: .65rem; background: var(--bg); }
+.workflow-file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
+.workflow-file > div { min-width: 0; flex: 1 1 14rem; }
+.workflow-file h2 { font-size: 1rem; letter-spacing: -.02em; }
+.workflow-file code { color: var(--muted); font-size: .8rem; }
+.setup-steps { margin: .8rem 0 .25rem; padding-inline-start: 1.25rem; font-size: .88rem; }
 .setup-steps li + li { margin-top: .3rem; }
-.setup-intro, .bot-details { font-size: .88rem; }
-.config-preview { margin-top: .38rem; }
-.config-preview summary, .setup-details summary, #generator > summary { cursor: pointer; min-height: 2.75rem; padding-block: .55rem; font-weight: 690; }
+.config-preview summary, #generator > summary { cursor: pointer; min-height: 2.75rem; padding-block: .6rem; font-weight: 690; }
 .config-preview summary { color: var(--accent); font-size: .86rem; }
-.setup-details { border-top: 1px solid var(--border); }
-.bot-details, .alternate-setup { display: grid; gap: .45rem; padding-block: .25rem .55rem; }
-.bot-details ul { margin: 0; padding-left: 1.2rem; }
-.bot-details code { display: inline-block; margin-block: .1rem; padding: .12rem .3rem; border-radius: .25rem; background: var(--surface2); }
-.alternate-setup > .btn { justify-self: start; }
-.alternate-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
-.alternate-controls label { font-weight: 670; }
-#modal pre, .copy-fallback { max-block-size: min(18rem, 35dvh); overflow: auto; overscroll-behavior: contain; }
+.setup-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
+.setup-links > * { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font-size: .84rem; font-weight: 650; text-decoration: underline; text-underline-offset: .18em; }
+.setup-links button { padding: 0; border: 0; background: transparent; }
+.setup-links > :is(:hover, :focus-visible), .setup-links button[data-copied] { color: var(--accent); }
+#modal pre { padding: .75rem; overflow: visible; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
+#modal pre.copy-fallback { background: var(--bg); }
 .copy-status:not(:empty) { margin-block: .45rem; color: var(--muted); font-size: .85rem; }
-.copy-fallback { width: 100%; min-height: 5rem; margin-top: .45rem; font: .82rem var(--mono); }
 
 footer { margin-top: clamp(2rem, 5vw, 4rem); padding: 1.6rem 0; border-top: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: .86rem; }
 footer a { color: var(--text); }

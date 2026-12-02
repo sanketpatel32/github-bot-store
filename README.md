@@ -34,7 +34,7 @@ See the [deployment guide](docs/deploying-bots.md) for commands, credentials, an
 | [todo-tracker](bots/todo-tracker) | Watches for new TODO and FIXME comments in the code and opens a tracking issue for each one, so they don't rot in the codebase forgotten. Closes the issue when the TODO is removed. | webhook |
 | [merge-conflict-detector](bots/merge-conflict-detector) | Warns you the moment a pull request can no longer merge cleanly because the main branch moved on. Flips the warning to resolved when you fix it. | webhook |
 | [auto-merger](bots/auto-merger) | Merges pull requests automatically once they're approved and all checks pass. No more sitting around waiting to click the green button. | webhook |
-| [repo-digest](bots/repo-digest) | Posts a weekly summary issue: what got merged, what opened, what's still waiting. Like a newspaper for your repository. | cron |
+| [repo-digest](bots/repo-digest) | Posts a weekly issue with merged pull requests, opened and closed issues, and top contributors. | cron |
 | [pr-template-checker](bots/pr-template-checker) | Checks that pull request authors actually filled in the template instead of leaving the placeholder text. Reminds them politely if they didn't. | webhook |
 | [release-drafter](bots/release-drafter) | Keeps a draft release up to date as pull requests merge, grouped by change type. When it's time to ship, your release notes are already written. | webhook |
 | [keyword-issue-labeler](bots/keyword-issue-labeler) | Reads new issues and labels them based on what they mention — 'crash' gets the bug label, 'feature request' gets enhancement. Instant triage with zero effort. | webhook |

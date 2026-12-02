@@ -248,7 +248,7 @@
     "type": "cron",
     "port": 8111,
     "accent": "#39c5cf",
-    "desc": "Posts a weekly summary issue: what got merged, what opened, what's still waiting. Like a newspaper for your repository.",
+    "desc": "Posts a weekly issue with merged pull requests, opened and closed issues, and top contributors.",
     "events": "None \u2014 runs every 7 days",
     "perms": "issues: write",
     "notes": [
@@ -265,7 +265,7 @@
       "REPO"
     ],
     "category": "Community & planning",
-    "title": "Writes your weekly newspaper"
+    "title": "Posts a weekly repository summary"
   },
   {
     "name": "pr-template-checker",

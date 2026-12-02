@@ -10,7 +10,7 @@
 <meta name="page-type" content="software">
 <meta name="theme-color" content="#0b111b">
 <title>GitHub Bot Store — Repository automation</title>
-<link rel="stylesheet" href="site.css?v=starter-bots">
+<link rel="stylesheet" href="site.css?v=compact-setup">
 </head>
 <body>
 <a class="skip-link" href="#search">Skip to bot search</a>
@@ -119,7 +119,7 @@
   </section>
 
   <details class="content-section" id="generator">
-    <summary>Standalone setup generator</summary>
+    <summary>Setup generator</summary>
     <div class="generator-panel">
       <div class="generator-controls">
         <label>Bot <select id="genbot"></select></label>
@@ -134,6 +134,7 @@
       </div>
       <p class="copy-status" id="genstatus" role="status"></p>
       <pre id="genout" tabindex="0" aria-label="Generated configuration"></pre>
+      <a class="generator-help" id="generator-help" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host" hidden>Self-hosting guide</a>
     </div>
   </details>
 </main>
@@ -206,7 +207,7 @@ const BOTS = [
     notes: ["Repos without CI count as green", "Create the automerge label first"],
     ghEvents: ["pull_request", "check_run"], actionsPerms: {"checks": "read", "contents": "write", "pull-requests": "write"}, requiredEnv: [] },
   { name: "repo-digest", emoji: "📊", type: "cron", port: 8111, accent: "#39c5cf",
-    desc: "Posts a weekly summary issue: what got merged, what opened, what's still waiting. Like a newspaper for your repository.", category: "Community & planning", title: "Writes your weekly newspaper",
+    desc: "Posts a weekly issue with merged pull requests, opened and closed issues, and top contributors.", category: "Community & planning", title: "Posts a weekly repository summary",
     events: "None — runs every 7 days", perms: "issues: write",
     notes: ["Requires REPO=owner/name env var"],
     ghEvents: ["schedule"], actionsPerms: {"contents": "read", "issues": "write"}, requiredEnv: ["REPO"] },
@@ -445,39 +446,37 @@ document.getElementById("clear-filters").onclick = () => {
   search.focus();
 };
 
-async function copyText(button, value, status, preview) {
-  if (button.hasAttribute("data-copied")) return;
-  const label = button.textContent;
+const copyTimers = new WeakMap();
+
+async function copyText(button, value, status, text, disclosure) {
+  clearTimeout(copyTimers.get(button));
+  delete button.dataset.copied;
+  status.textContent = "";
   try {
     await navigator.clipboard.writeText(value);
-    button.textContent = "Copied";
+    if (!text) status.parentElement.querySelector(".copy-fallback")?.remove();
     button.dataset.copied = "";
-    if (status) status.textContent = "Copied to clipboard.";
-    setTimeout(() => {
-      button.textContent = label;
+    status.textContent = "Copied to clipboard.";
+    copyTimers.set(button, setTimeout(() => {
       delete button.dataset.copied;
-    }, 1500);
+      status.textContent = "";
+    }, 2400));
   } catch {
-    let text = preview?.querySelector("pre") || document.getElementById("genout");
-    if (preview instanceof HTMLDetailsElement && text.textContent === value) preview.open = true;
-    if (text.textContent !== value) {
-      const fallback = button.parentElement.querySelector(".copy-fallback") || document.createElement("textarea");
-      fallback.className = "copy-fallback";
-      fallback.readOnly = true;
-      fallback.setAttribute("aria-label", "Setup text to copy");
-      fallback.value = value;
-      button.after(fallback);
-      text = fallback;
+    if (!text) {
+      text = status.parentElement.querySelector(".copy-fallback") || document.createElement("pre");
+      text.className = "copy-fallback";
+      text.tabIndex = -1;
+      text.setAttribute("aria-label", "Setup text to copy");
+      text.textContent = value;
+      status.after(text);
     }
+    if (disclosure) disclosure.open = true;
     text.focus();
-    if (text instanceof HTMLTextAreaElement) text.select();
-    else {
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      getSelection().removeAllRanges();
-      getSelection().addRange(range);
-    }
-    if (status) status.textContent = "Automatic copy is unavailable. Copy the selected text.";
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    status.textContent = "Copy the selected text manually.";
   }
 }
 
@@ -497,85 +496,75 @@ function openModal(bot) {
   const workflowPath = `.github/workflows/${bot.name}.yml`;
   const settings = bot.requiredEnv.filter(key => key !== "REPO");
   const actionsConfig = buildConfig(bot, "actions");
-  const permissions = Object.entries(bot.actionsPerms).map(([key, value]) => `<code>${key}: ${value}</code>`).join(" ");
   const firstEvent = testActions[bot.ghEvents[0]];
   const next = bot.ghEvents.includes("schedule")
-    ? "Commit it to your default branch. Open Actions and select Run workflow to try it."
-    : `Commit it to your default branch, then ${firstEvent || "trigger an event listed in the workflow"}.`;
+    ? "Commit to your default branch, then select <strong>Run workflow</strong> in Actions."
+    : `Commit to your default branch, then ${firstEvent || "trigger an event listed in the workflow"}.`;
   const setupDetail = bot.sourceOnly
     ? "Set <code>CI_WORKFLOW</code> to the workflow you want to watch, such as <code>ci.yml</code>."
     : settings.length ? `Set ${settings.map(key => `<code>${key}</code>`).join(", ")} for your repo.` : "";
   modalContent.innerHTML = `
     <header class="mhead">
-      <div>
-        <p class="botname">${bot.name}</p>
-        <h2 id="modal-title">${bot.title || bot.name}</h2>
-      </div>
+      <h1 id="modal-title">Set up <code>${bot.name}</code></h1>
       <form method="dialog"><button id="close" class="btn" aria-label="Close setup">×</button></form>
     </header>
     <div class="mmain">
       <p class="desc">${bot.desc}</p>
       <section class="modal-setup" aria-labelledby="modal-setup-title">
-        <h3 id="modal-setup-title">Add to GitHub Actions</h3>
+        <div class="workflow-file">
+          <div>
+            <h2 id="modal-setup-title">GitHub Actions</h2>
+            <code>${workflowPath}</code>
+          </div>
+          <button class="btn primary" id="modal-copy" type="button" autofocus>Copy workflow</button>
+        </div>
+        <p class="copy-status" id="copy-status" role="status"></p>
         <ol class="setup-steps">
-          <li>Copy the workflow into <code>${workflowPath}</code> in your repo.</li>
+          <li>Paste the workflow into the file above in your repository.</li>
           ${setupDetail ? `<li>${setupDetail}</li>` : ""}
           <li>${next}</li>
         </ol>
-        <button class="btn primary" id="modal-copy" type="button" autofocus>Copy workflow</button>
-        <p class="copy-status" id="copy-status" role="status"></p>
         <details class="config-preview" id="action-preview">
-          <summary>View workflow</summary>
-          <pre id="modal-config" tabindex="0" aria-label="GitHub Actions workflow"></pre>
+          <summary>View workflow YAML</summary>
+          <pre id="modal-config" tabindex="-1" aria-label="GitHub Actions workflow"></pre>
         </details>
       </section>
-      <details class="setup-details">
-        <summary>Other ways to set up</summary>
-        <div class="alternate-setup">
-          <button class="btn" id="modal-agent-copy" type="button">Copy prompt for a coding agent</button>
-          <p class="setup-intro">Paste the prompt into your coding agent with the target repo open.</p>
-          <div class="alternate-controls">
-            <label for="server-mode">Self-hosting</label>
-            <select id="server-mode">
-              <option value="binary">${bot.sourceOnly ? "Build from source" : "Download executable"}</option>
-              <option value="docker">Docker Compose</option>
-            </select>
-            <button class="btn" id="server-copy" type="button">Copy server setup</button>
-          </div>
-          <pre id="server-config" tabindex="0" aria-label="Server setup"></pre>
-          <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">Self-hosting guide</a>
-        </div>
-      </details>
-      <details class="setup-details">
-        <summary>Permissions and bot details</summary>
-        <div class="bot-details">
-          <p>GitHub Actions access ${permissions}</p>
-          <p>${bot.events}</p>
-          <ul>${bot.notes.map(note => `<li>${note}</li>`).join("")}</ul>
+      <div>
+        <div class="setup-links">
+          <button id="modal-agent-copy" type="button">Copy coding agent prompt</button>
+          <a id="modal-self-host" href="#generator">Self-host this bot</a>
           <a href="bots/${bot.name}.html">Bot details</a>
-          <a href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/${bot.name}">Source and README</a>
         </div>
-      </details>
+        <p class="copy-status" id="agent-copy-status" role="status"></p>
+      </div>
     </div>`;
   const preview = modalContent.querySelector("#action-preview");
-  const status = modalContent.querySelector("#copy-status");
-  preview.querySelector("pre").textContent = actionsConfig;
+  const workflow = preview.querySelector("pre");
+  workflow.textContent = actionsConfig;
   const copy = modalContent.querySelector("#modal-copy");
-  copy.onclick = () => copyText(copy, actionsConfig, status, preview);
+  const status = modalContent.querySelector("#copy-status");
+  copy.onclick = () => copyText(copy, actionsConfig, status, workflow, preview);
   const agent = modalContent.querySelector("#modal-agent-copy");
+  const agentStatus = modalContent.querySelector("#agent-copy-status");
   agent.onclick = () => copyText(agent, [
     `Add the ${bot.name} workflow to the GitHub repo I have open at ${workflowPath}. Update any existing setup for this bot instead of adding a duplicate.`,
     "Keep project-specific settings, use references to GitHub secrets, and ask me for any required setting you cannot infer.",
     "Leave the change ready for review and explain how to test it after it reaches the default branch.",
     "",
     actionsConfig,
-  ].join("\n"), status, preview);
-  const mode = modalContent.querySelector("#server-mode");
-  const serverConfig = modalContent.querySelector("#server-config");
-  const serverCopy = modalContent.querySelector("#server-copy");
-  mode.onchange = () => { serverConfig.textContent = buildConfig(bot, mode.value); };
-  mode.onchange();
-  serverCopy.onclick = () => copyText(serverCopy, serverConfig.textContent, status, serverConfig.parentElement);
+  ].join("\n"), agentStatus);
+  modalContent.querySelector("#modal-self-host").onclick = event => {
+    event.preventDefault();
+    genbot.value = bot.name;
+    genmode.value = "binary";
+    renderGen();
+    generator.open = true;
+    history.pushState(null, "", "#generator");
+    modal.close();
+    generator.querySelector("summary").focus({ preventScroll: true });
+    generator.scrollIntoView();
+  };
+  modal.dataset.bot = bot.name;
   modal.showModal();
   modal.scrollTop = 0;
 }
@@ -714,13 +703,15 @@ ${isCron ? "            REPO=\${{ github.repository }}\n" : ""}${bot.requiredEnv
 }
 function renderGen() {
   const bot = BOTS.find(b => b.name === genbot.value) || BOTS[0];
+  genmode.querySelector('[value="binary"]').textContent = bot.sourceOnly ? "Build from source" : "Self-hosted executable";
+  document.getElementById("generator-help").hidden = genmode.value === "actions";
   const out = buildConfig(bot, genmode.value);
   genout.textContent = out;
 }
 genbot.onchange = renderGen;
 genmode.onchange = renderGen;
 const genCopy = document.getElementById("gencopy");
-genCopy.onclick = () => copyText(genCopy, genout.textContent, document.getElementById("genstatus"));
+genCopy.onclick = () => copyText(genCopy, genout.textContent, document.getElementById("genstatus"), genout);
 const generator = document.getElementById("generator");
 function openLinkedGenerator() {
   if (location.hash === "#generator") generator.open = true;
@@ -729,20 +720,29 @@ window.addEventListener("hashchange", openLinkedGenerator);
 openLinkedGenerator();
 renderGen();
 
-const linkedBot = BOTS.find(bot => location.hash === "#setup/" + bot.name);
-if (linkedBot) {
+function openLinkedSetup() {
+  const linkedBot = BOTS.find(bot => location.hash === "#setup/" + bot.name);
+  if (modal.open) {
+    if (linkedBot?.name === modal.dataset.bot) return;
+    modal.close();
+  }
+  if (!linkedBot) return;
   if (!starterBots.has(linkedBot.name)) {
     showAll = true;
     render();
   }
-  const trigger = document.querySelector(`[data-bot="${linkedBot.name}"]`);
+  const cardTrigger = document.querySelector(`[data-bot="${linkedBot.name}"]`);
+  const trigger = cardTrigger.closest("[hidden]") ? search : cardTrigger;
   trigger.focus({ preventScroll: true });
   openModal(linkedBot);
-  modal.addEventListener("close", () => {
-    history.replaceState(null, "", "#gallery");
-    trigger.focus();
-  }, { once: true });
 }
+modal.addEventListener("close", () => {
+  if (modal.open || location.hash !== `#setup/${modal.dataset.bot}`) return;
+  history.replaceState(null, "", "#gallery");
+  document.activeElement.scrollIntoView({ block: "nearest" });
+});
+window.addEventListener("hashchange", openLinkedSetup);
+openLinkedSetup();
 
 </script>
 </body>
