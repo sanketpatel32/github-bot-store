@@ -10,7 +10,7 @@
 <meta name="page-type" content="software">
 <meta name="theme-color" content="#0b111b">
 <title>GitHub Bot Store — Repository automation</title>
-<link rel="stylesheet" href="site.css?v=compact-setup">
+<link rel="stylesheet" href="site.css?v=agent-setup">
 </head>
 <body>
 <a class="skip-link" href="#search">Skip to bot search</a>
@@ -471,12 +471,13 @@ async function copyText(button, value, status, text, disclosure) {
       status.after(text);
     }
     if (disclosure) disclosure.open = true;
-    text.focus();
+    text.focus({ preventScroll: true });
     const range = document.createRange();
     range.selectNodeContents(text);
     getSelection().removeAllRanges();
     getSelection().addRange(range);
     status.textContent = "Copy the selected text manually.";
+    status.scrollIntoView({ block: "nearest" });
   }
 }
 
@@ -491,6 +492,26 @@ const testActions = {
   discussion: "start a discussion",
   pull_request_review: "submit a pull request review",
 };
+
+function buildAgentPrompt(bot, workflowPath, yaml) {
+  const setupNotes = {
+    "default-branch-ci-watchdog": "Set CI_WORKFLOW to the filename or ID of the existing CI workflow that runs on pushes to the default branch. Ask me which workflow to watch if the choice is unclear.",
+    "project-board-sync": "Confirm PROJECT_OWNER and PROJECT_NUMBER. Set the token input to reference the GH_PAT Actions secret for Projects v2. Tell me how to add the secret in GitHub if it is missing.",
+  }[bot.name];
+  return [
+    "Set up the " + bot.name + " bot in the GitHub repository open in this workspace.",
+    "",
+    "1. Confirm the target repository and inspect its .github/workflows directory. Update an existing installation of this bot in place. Otherwise create " + workflowPath + " using the YAML below.",
+    "2. Use the repository's conventions while keeping the bot's version pin, required permissions, and intended triggers. Resolve placeholder settings from the repository or ask me for what you cannot infer. Reference secrets by name and keep their values out of files and chat.",
+    ...(setupNotes ? ["   " + setupNotes] : []),
+    "3. Validate the edited workflow with the repository's available checks. Report what you changed, any settings I still need to add, and how I can confirm the bot's expected behavior after the workflow reaches the default branch.",
+    "Leave the change ready for review. Push changes or trigger a live run only if I ask.",
+    "",
+    "Workflow YAML",
+    "",
+    yaml,
+  ].join("\n");
+}
 
 function openModal(bot) {
   const workflowPath = `.github/workflows/${bot.name}.yml`;
@@ -510,32 +531,41 @@ function openModal(bot) {
     </header>
     <div class="mmain">
       <p class="desc">${bot.desc}</p>
-      <section class="modal-setup" aria-labelledby="modal-setup-title">
+      <section class="modal-setup" aria-labelledby="agent-setup-title">
         <div class="workflow-file">
           <div>
-            <h2 id="modal-setup-title">GitHub Actions</h2>
-            <code>${workflowPath}</code>
+            <h2 id="agent-setup-title">Set up with AI</h2>
+            <p>Open your repository in a coding agent, then paste the prompt.</p>
           </div>
-          <button class="btn primary" id="modal-copy" type="button" autofocus>Copy workflow</button>
-        </div>
-        <p class="copy-status" id="copy-status" role="status"></p>
-        <ol class="setup-steps">
-          <li>Paste the workflow into the file above in your repository.</li>
-          ${setupDetail ? `<li>${setupDetail}</li>` : ""}
-          <li>${next}</li>
-        </ol>
-        <details class="config-preview" id="action-preview">
-          <summary>View workflow YAML</summary>
-          <pre id="modal-config" tabindex="-1" aria-label="GitHub Actions workflow"></pre>
-        </details>
-      </section>
-      <div>
-        <div class="setup-links">
-          <button id="modal-agent-copy" type="button">Copy coding agent prompt</button>
-          <a id="modal-self-host" href="#generator">Self-host this bot</a>
-          <a href="bots/${bot.name}.html">Bot details</a>
+          <button class="btn primary" id="modal-agent-copy" type="button" autofocus>Copy AI prompt</button>
         </div>
         <p class="copy-status" id="agent-copy-status" role="status"></p>
+      </section>
+      <details class="manual-setup">
+        <summary>Set up manually</summary>
+        <section class="modal-setup" aria-labelledby="modal-setup-title">
+          <div class="workflow-file">
+            <div>
+              <h2 id="modal-setup-title">GitHub Actions</h2>
+              <code>${workflowPath}</code>
+            </div>
+            <button class="btn" id="modal-copy" type="button">Copy workflow</button>
+          </div>
+          <p class="copy-status" id="copy-status" role="status"></p>
+          <ol class="setup-steps">
+            <li>Paste the workflow into the file above in your repository.</li>
+            ${setupDetail ? `<li>${setupDetail}</li>` : ""}
+            <li>${next}</li>
+          </ol>
+          <details class="config-preview" id="action-preview">
+            <summary>View workflow YAML</summary>
+            <pre id="modal-config" tabindex="-1" aria-label="GitHub Actions workflow"></pre>
+          </details>
+        </section>
+      </details>
+      <div class="setup-links">
+        <a id="modal-self-host" href="#generator?bot=${bot.name}&mode=binary">Self-host this bot</a>
+        <a href="bots/${bot.name}.html">Bot details</a>
       </div>
     </div>`;
   const preview = modalContent.querySelector("#action-preview");
@@ -546,23 +576,14 @@ function openModal(bot) {
   copy.onclick = () => copyText(copy, actionsConfig, status, workflow, preview);
   const agent = modalContent.querySelector("#modal-agent-copy");
   const agentStatus = modalContent.querySelector("#agent-copy-status");
-  agent.onclick = () => copyText(agent, [
-    `Add the ${bot.name} workflow to the GitHub repo I have open at ${workflowPath}. Update any existing setup for this bot instead of adding a duplicate.`,
-    "Keep project-specific settings, use references to GitHub secrets, and ask me for any required setting you cannot infer.",
-    "Leave the change ready for review and explain how to test it after it reaches the default branch.",
-    "",
-    actionsConfig,
-  ].join("\n"), agentStatus);
+  agent.onclick = () => copyText(agent, buildAgentPrompt(bot, workflowPath, actionsConfig), agentStatus);
   modalContent.querySelector("#modal-self-host").onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    genbot.value = bot.name;
-    genmode.value = "binary";
-    renderGen();
-    generator.open = true;
-    history.pushState(null, "", "#generator");
+    history.pushState(null, "", event.currentTarget.hash);
     modal.close();
+    openLinkedGenerator();
     generator.querySelector("summary").focus({ preventScroll: true });
-    generator.scrollIntoView();
   };
   modal.dataset.bot = bot.name;
   modal.showModal();
@@ -714,7 +735,17 @@ const genCopy = document.getElementById("gencopy");
 genCopy.onclick = () => copyText(genCopy, genout.textContent, document.getElementById("genstatus"), genout);
 const generator = document.getElementById("generator");
 function openLinkedGenerator() {
-  if (location.hash === "#generator") generator.open = true;
+  const [section, query] = location.hash.split("?", 2);
+  if (section !== "#generator") return;
+  generator.open = true;
+  if (!query) return;
+  const params = new URLSearchParams(query);
+  const bot = params.get("bot");
+  const mode = params.get("mode");
+  if (BOTS.some(entry => entry.name === bot)) genbot.value = bot;
+  if (["actions", "binary", "docker"].includes(mode)) genmode.value = mode;
+  renderGen();
+  generator.scrollIntoView();
 }
 window.addEventListener("hashchange", openLinkedGenerator);
 openLinkedGenerator();

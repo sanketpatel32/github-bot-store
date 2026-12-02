@@ -201,15 +201,15 @@ html:has(#modal:modal) { overflow: hidden; }
 .workflow-file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
 .workflow-file > div { min-width: 0; flex: 1 1 14rem; }
 .workflow-file h2 { font-size: 1rem; letter-spacing: -.02em; }
+.workflow-file p { margin-top: .15rem; color: var(--muted); font-size: .88rem; }
 .workflow-file code { color: var(--muted); font-size: .8rem; }
 .setup-steps { margin: .8rem 0 .25rem; padding-inline-start: 1.25rem; font-size: .88rem; }
 .setup-steps li + li { margin-top: .3rem; }
-.config-preview summary, #generator > summary { cursor: pointer; min-height: 2.75rem; padding-block: .6rem; font-weight: 690; }
+.config-preview summary, .manual-setup > summary, #generator > summary { cursor: pointer; min-height: 2.75rem; padding-block: .6rem; font-weight: 690; }
 .config-preview summary { color: var(--accent); font-size: .86rem; }
 .setup-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
 .setup-links > * { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font-size: .84rem; font-weight: 650; text-decoration: underline; text-underline-offset: .18em; }
-.setup-links button { padding: 0; border: 0; background: transparent; }
-.setup-links > :is(:hover, :focus-visible), .setup-links button[data-copied] { color: var(--accent); }
+.setup-links a:is(:hover, :focus-visible) { color: var(--accent); }
 #modal pre { padding: .75rem; overflow: visible; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
 #modal pre.copy-fallback { background: var(--bg); }
 .copy-status:not(:empty) { margin-block: .45rem; color: var(--muted); font-size: .85rem; }

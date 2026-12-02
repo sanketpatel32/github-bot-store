@@ -4,7 +4,9 @@ Choose a bot in the [Bot Store](https://sanketpatel32.github.io/github-bot-store
 
 ## GitHub Actions
 
-1. Open the bot's setup and select **Copy workflow**. Paste it into `.github/workflows/<bot-name>.yml` in the repository you want to automate.
+To use a coding agent, select **Copy AI prompt** and paste it into the agent with the target repository open. Review the workflow changes it proposes before pushing them.
+
+1. To install manually, open the bot's setup and choose **Set up manually**, then **Copy workflow**. Paste it into `.github/workflows/<bot-name>.yml` in the repository you want to automate.
 2. Set the bot-specific values in the YAML. Keep the generated permissions and token reference unless the bot's README calls for different credentials.
 3. Put the workflow on the default branch. Open **Actions** and run it manually if **Run workflow** is available. For an event-driven bot, trigger one of the events listed in the YAML.
 4. Check the job log and confirm the intended result in GitHub, such as an issue label or a CI alert.

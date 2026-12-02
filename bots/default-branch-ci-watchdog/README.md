@@ -8,7 +8,7 @@ If an older alert links to a run that GitHub no longer retains, the bot reports 
 
 ## Run in GitHub Actions
 
-1. Open the watchdog in the [Bot Store](https://sanketpatel32.github.io/github-bot-store/) and select **Copy workflow**.
+1. Open the watchdog in the [Bot Store](https://sanketpatel32.github.io/github-bot-store/) and choose **Set up manually**, then **Copy workflow**. You can also select **Copy AI prompt** and paste it into a coding agent with your repository open.
 2. Set `CI_WORKFLOW` to the workflow filename under `.github/workflows/`, such as `ci.yml`, or its quoted numeric ID. Choose the workflow that runs on pushes to your default branch.
 3. Save the YAML as `.github/workflows/default-branch-ci-watchdog.yml` on your default branch. The schedule is hourly at minute 17 UTC. To check the setup immediately, open **Actions** and select **Run workflow**.
 

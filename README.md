@@ -8,7 +8,9 @@ GitHub Bot Store is a collection of standalone Go bots for pull requests, issues
 
 ### Run in GitHub Actions
 
-1. Select **Set up** on a bot in the catalog, then select **Copy workflow**.
+For guided setup, select **Copy AI prompt** and paste it into your coding agent with the target repository open. The prompt includes the workflow and asks the agent to validate its changes.
+
+1. For manual setup, select **Set up manually**, then **Copy workflow**.
 2. Copy the workflow into `.github/workflows/<bot-name>.yml` in your repository. Set the values called out in the setup and keep the generated permissions.
 3. Put the workflow on the default branch. Use **Run workflow** for a scheduled bot when offered, or trigger the event the workflow listens for.
 
