@@ -194,10 +194,11 @@ html:has(#modal:modal) { overflow: hidden; }
 .mhead h1 { min-width: 0; font-size: clamp(1.2rem, 1rem + 1vw, 1.55rem); line-height: 1.25; letter-spacing: -.03em; }
 .mhead code { font-size: .88em; letter-spacing: -.035em; }
 #close { min-width: 2.75rem; min-height: 2.75rem; padding: 0; font-size: 1.35rem; }
-.mmain { display: grid; gap: .8rem; min-width: 0; padding: 1rem 1.25rem .65rem; }
+.mmain { display: grid; gap: .9rem; min-width: 0; padding: 1rem 1.25rem .75rem; }
 .mmain .desc, .setup-steps { color: var(--muted); }
 .mmain .desc { font-size: .92rem; }
 .modal-setup { min-width: 0; padding: clamp(.7rem, 2.1vw, 1rem); border: 1px solid var(--border); border-radius: .65rem; background: var(--bg); }
+.agent-setup { background: color-mix(in srgb, var(--tint) 38%, var(--bg)); }
 .workflow-file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
 .workflow-file > div { min-width: 0; flex: 1 1 14rem; }
 .workflow-file h2 { font-size: 1rem; letter-spacing: -.02em; }
@@ -207,11 +208,17 @@ html:has(#modal:modal) { overflow: hidden; }
 .setup-steps li + li { margin-top: .3rem; }
 .config-preview summary, .manual-setup > summary, #generator > summary { cursor: pointer; min-height: 2.75rem; padding-block: .6rem; font-weight: 690; }
 .config-preview summary { color: var(--accent); font-size: .86rem; }
-.setup-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
+.agent-setup .config-preview { margin-block-start: .3rem; }
+.manual-setup > summary { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .65rem; padding-inline: .75rem; border: 1px solid var(--control-border); border-radius: .55rem; font-size: .88rem; }
+.manual-setup > summary::-webkit-details-marker { display: none; }
+.manual-setup > summary::before { content: ""; flex: none; inline-size: .44rem; block-size: .44rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.manual-setup[open] > summary::before { transform: rotate(45deg); }
+.manual-setup[open] > summary { margin-block-end: .55rem; }
+.manual-method { margin-inline-start: auto; color: var(--muted); font-size: .79rem; font-weight: 550; }
+.setup-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; }
 .setup-links > * { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font-size: .84rem; font-weight: 650; text-decoration: underline; text-underline-offset: .18em; }
 .setup-links a:is(:hover, :focus-visible) { color: var(--accent); }
 #modal pre { padding: .75rem; overflow: visible; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
-#modal pre.copy-fallback { background: var(--bg); }
 .copy-status:not(:empty) { margin-block: .45rem; color: var(--muted); font-size: .85rem; }
 
 footer { margin-top: clamp(2rem, 5vw, 4rem); padding: 1.6rem 0; border-top: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: .86rem; }
@@ -259,6 +266,7 @@ footer a { color: var(--text); }
   .site-nav .container { min-height: 3.7rem; }
   .catalog-layout { gap: .75rem; padding-top: .9rem; }
   .mhead, .mmain { padding-inline: .9rem; }
+  .agent-setup .workflow-file > button { inline-size: 100%; }
   .landing-inner { padding-top: 2.35rem; }
   .landing h1 { font-size: clamp(2.3rem, 9.5vw, 3.8rem); }
   .landing-stage { padding: .5rem; border-radius: 1rem; }

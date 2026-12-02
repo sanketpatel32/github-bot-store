@@ -10,7 +10,7 @@
 <meta name="page-type" content="software">
 <meta name="theme-color" content="#0b111b">
 <title>GitHub Bot Store — Repository automation</title>
-<link rel="stylesheet" href="site.css?v=agent-setup">
+<link rel="stylesheet" href="site.css?v=setup-preview">
 </head>
 <body>
 <a class="skip-link" href="#search">Skip to bot search</a>
@@ -454,7 +454,6 @@ async function copyText(button, value, status, text, disclosure) {
   status.textContent = "";
   try {
     await navigator.clipboard.writeText(value);
-    if (!text) status.parentElement.querySelector(".copy-fallback")?.remove();
     button.dataset.copied = "";
     status.textContent = "Copied to clipboard.";
     copyTimers.set(button, setTimeout(() => {
@@ -462,14 +461,6 @@ async function copyText(button, value, status, text, disclosure) {
       status.textContent = "";
     }, 2400));
   } catch {
-    if (!text) {
-      text = status.parentElement.querySelector(".copy-fallback") || document.createElement("pre");
-      text.className = "copy-fallback";
-      text.tabIndex = -1;
-      text.setAttribute("aria-label", "Setup text to copy");
-      text.textContent = value;
-      status.after(text);
-    }
     if (disclosure) disclosure.open = true;
     text.focus({ preventScroll: true });
     const range = document.createRange();
@@ -531,18 +522,22 @@ function openModal(bot) {
     </header>
     <div class="mmain">
       <p class="desc">${bot.desc}</p>
-      <section class="modal-setup" aria-labelledby="agent-setup-title">
+      <section class="modal-setup agent-setup" aria-labelledby="agent-setup-title">
         <div class="workflow-file">
           <div>
-            <h2 id="agent-setup-title">Set up with AI</h2>
-            <p>Open your repository in a coding agent, then paste the prompt.</p>
+            <h2 id="agent-setup-title">Install with a coding agent</h2>
+            <p>Paste the prompt into an agent with access to your repo.</p>
           </div>
           <button class="btn primary" id="modal-agent-copy" type="button" autofocus>Copy AI prompt</button>
         </div>
         <p class="copy-status" id="agent-copy-status" role="status"></p>
+        <details class="config-preview" id="agent-preview">
+          <summary>Preview prompt</summary>
+          <pre tabindex="-1" aria-label="Coding agent setup prompt"></pre>
+        </details>
       </section>
       <details class="manual-setup">
-        <summary>Set up manually</summary>
+        <summary><span>Set up manually</span><span class="manual-method">GitHub Actions</span></summary>
         <section class="modal-setup" aria-labelledby="modal-setup-title">
           <div class="workflow-file">
             <div>
@@ -576,7 +571,10 @@ function openModal(bot) {
   copy.onclick = () => copyText(copy, actionsConfig, status, workflow, preview);
   const agent = modalContent.querySelector("#modal-agent-copy");
   const agentStatus = modalContent.querySelector("#agent-copy-status");
-  agent.onclick = () => copyText(agent, buildAgentPrompt(bot, workflowPath, actionsConfig), agentStatus);
+  const agentPreview = modalContent.querySelector("#agent-preview");
+  const promptText = agentPreview.querySelector("pre");
+  promptText.textContent = buildAgentPrompt(bot, workflowPath, actionsConfig);
+  agent.onclick = () => copyText(agent, promptText.textContent, agentStatus, promptText, agentPreview);
   modalContent.querySelector("#modal-self-host").onclick = event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
