@@ -72,6 +72,7 @@ jobs:
           GRACE_HOURS: "1"
 
   release-reminder:
+    concurrency: release-reminder
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -7,13 +7,39 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
 )
 
 const marker = "<!-- release-reminder -->"
+
+// GitHub issue search can lag a write and does not reliably index HTML comments.
+// Labels can be removed or silently dropped. Check open issues oldest first.
+func findReminder(client *ghbot.Client, repo string) (int, error) {
+	items, err := client.GetAll("/repos/" + repo + "/issues?state=open&sort=created&direction=asc")
+	if err != nil {
+		return 0, err
+	}
+	for _, item := range items {
+		var issue struct {
+			Number int
+			Body   string
+			PR     *struct{} `json:"pull_request"`
+		}
+		if err := json.Unmarshal(item, &issue); err != nil {
+			return 0, err
+		}
+		header, _, _ := strings.Cut(issue.Body, "\n")
+		if issue.Number > 0 && issue.PR == nil && strings.TrimSuffix(header, "\r") == marker {
+			return issue.Number, nil
+		}
+	}
+	return 0, nil
+}
 
 func sweep(client *ghbot.Client, repo string, threshold int) {
 	// accurate unreleased counting: compare the release TAG against the
@@ -22,37 +48,8 @@ func sweep(client *ghbot.Client, repo string, threshold int) {
 	// offers no help at all before the first release (#143).
 	var count, days int
 	body, err := client.Do("GET", fmt.Sprintf("/repos/%s/releases/latest", repo), nil)
-	if err == nil {
-		var rel struct {
-			TagName     string    `json:"tag_name"`
-			PublishedAt time.Time `json:"published_at"`
-		}
-		if json.Unmarshal(body, &rel) == nil && rel.TagName != "" {
-			// compare against the default branch — literal HEAD is not a
-			// valid ref in the compare API
-			head := "main"
-			repoBody, err := client.Do("GET", fmt.Sprintf("/repos/%s", repo), nil)
-			if err == nil {
-				var r struct {
-					DefaultBranch string `json:"default_branch"`
-				}
-				if json.Unmarshal(repoBody, &r) == nil && r.DefaultBranch != "" {
-					head = r.DefaultBranch
-				}
-			}
-			cmp, err := client.Do("GET", fmt.Sprintf("/repos/%s/compare/%s...%s", repo, rel.TagName, head), nil)
-			if err == nil {
-				var c struct {
-					AheadBy int `json:"ahead_by"`
-				}
-				if json.Unmarshal(cmp, &c) == nil {
-					count = c.AheadBy
-				}
-			}
-			days = int(time.Since(rel.PublishedAt).Hours() / 24)
-		}
-	}
-	if count == 0 && days == 0 {
+	firstRelease := ghbot.IsNotFound(err)
+	if firstRelease {
 		// no releases at all — every commit is unreleased; remind the
 		// maintainer their FIRST release is due too (#143)
 		commits, err := client.GetAll(fmt.Sprintf("/repos/%s/commits", repo))
@@ -74,49 +71,86 @@ func sweep(client *ghbot.Client, repo string, threshold int) {
 				days = int(time.Since(first.Commit.Committer.Date).Hours() / 24)
 			}
 		}
+	} else if err != nil {
+		log.Printf("latest release: %v", err)
+		return
+	} else {
+		var rel struct {
+			TagName     string    `json:"tag_name"`
+			PublishedAt time.Time `json:"published_at"`
+		}
+		if json.Unmarshal(body, &rel) != nil || rel.TagName == "" || rel.PublishedAt.IsZero() {
+			log.Print("invalid latest release")
+			return
+		}
+		var r struct {
+			DefaultBranch string `json:"default_branch"`
+		}
+		repoBody, err := client.Do("GET", "/repos/"+repo, nil)
+		if err != nil || json.Unmarshal(repoBody, &r) != nil || r.DefaultBranch == "" {
+			log.Print("could not determine default branch")
+			return
+		}
+		var c struct {
+			AheadBy *int `json:"ahead_by"`
+		}
+		cmp, err := client.Do("GET", fmt.Sprintf("/repos/%s/compare/%s...%s", repo, url.PathEscape(rel.TagName), url.PathEscape(r.DefaultBranch)), nil)
+		if err != nil || json.Unmarshal(cmp, &c) != nil || c.AheadBy == nil {
+			log.Print("could not compare latest release with default branch")
+			return
+		}
+		count = *c.AheadBy
+		days = int(time.Since(rel.PublishedAt).Hours() / 24)
 	}
 	log.Printf("%d unreleased commits (%d days)", count, days)
 
-	title := fmt.Sprintf("Release reminder: %d unreleased commits (%d days)", count, days)
+	unit := func(n int, word string) string {
+		if n == 1 {
+			return word
+		}
+		return word + "s"
+	}
+	title := fmt.Sprintf("Release reminder: %d unreleased %s (%d %s)", count, unit(count, "commit"), days, unit(days, "day"))
+	summary := fmt.Sprintf("**%d %s** since the last release.", count, unit(count, "commit"))
+	if firstRelease {
+		summary = fmt.Sprintf("**%d %s** on the default branch. No release has been published yet.", count, unit(count, "commit"))
+	}
 	bodyText := fmt.Sprintf(`%s
-The last release was **%d days ago** and **%d commits** have landed since.
+%s
 
-Consider cutting a release. Configured threshold: %d commits (THRESHOLD_COMMITS).
+The configured release threshold is %d %s (THRESHOLD_COMMITS).
 
-_This issue updates itself; close it when you release._`,
-		marker, days, count, threshold)
+_This issue closes when the unreleased count drops below the threshold._`,
+		marker, summary, threshold, unit(threshold, "commit"))
 
-	// find existing managed issue
-	existing := 0
-	search, err := client.Do("GET", fmt.Sprintf(
-		"/search/issues?q=repo:%s+type:issue+state:open+in:body+%s&per_page=1", repo, marker), nil)
-	if err == nil {
-		var result struct {
-			Items []struct {
-				Number int `json:"number"`
-			} `json:"items"`
-		}
-		if json.Unmarshal(search, &result) == nil && len(result.Items) > 0 {
-			existing = result.Items[0].Number
-		}
+	existing, err := findReminder(client, repo)
+	if err != nil {
+		log.Printf("find reminder: %v", err)
+		return
 	}
 
 	if count < threshold {
 		// below threshold — close any open reminder
 		if existing != 0 {
-			client.Comment(repo, existing, "Threshold no longer met — closing.")
-			client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, existing),
+			_, err := client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, existing),
 				map[string]string{"state": "closed"})
+			if err != nil {
+				log.Printf("close reminder: %v", err)
+			}
 		}
 		return
 	}
 
 	if existing != 0 {
-		client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, existing),
+		_, err := client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, existing),
 			map[string]string{"title": title, "body": bodyText})
+		if err != nil {
+			log.Printf("update reminder: %v", err)
+			return
+		}
 		log.Printf("updated reminder issue #%d", existing)
 	} else {
-		_, err := client.Do("POST", fmt.Sprintf("/repos/%s/issues", repo),
+		_, err := client.DoOnce("POST", fmt.Sprintf("/repos/%s/issues", repo),
 			map[string]any{"title": title, "body": bodyText, "labels": []string{"release"}})
 		if err != nil {
 			log.Printf("create: %v", err)
