@@ -113,3 +113,50 @@ func TestReminderSweep(t *testing.T) {
 		})
 	}
 }
+
+func TestReminderOnlyWritesChanges(t *testing.T) {
+	const base = "/repos/example/demo"
+	var issue struct {
+		Number int    `json:"number"`
+		Title  string `json:"title"`
+		Body   string `json:"body"`
+	}
+	var writes []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + strings.TrimPrefix(r.URL.Path, base) {
+		case "GET /releases/latest":
+			w.WriteHeader(http.StatusNotFound)
+		case "GET /commits":
+			fmt.Fprint(w, `[{"commit":{}}]`)
+		case "GET /issues":
+			if issue.Number == 0 {
+				fmt.Fprint(w, "[]")
+				return
+			}
+			json.NewEncoder(w).Encode([]any{issue})
+		case "POST /issues", "PATCH /issues/42":
+			writes = append(writes, r.Method)
+			if err := json.NewDecoder(r.Body).Decode(&issue); err != nil {
+				t.Error(err)
+			}
+			issue.Number = 42
+			issue.Body = strings.ReplaceAll(issue.Body, "\n", "\r\n")
+			fmt.Fprint(w, "{}")
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	t.Setenv("GITHUB_API_URL", server.URL)
+	t.Setenv("DRY_RUN", "false")
+	client := ghbot.NewClient("test")
+	sweep(client, "example/demo", 1)
+	sweep(client, "example/demo", 1)
+	server.Close()
+	if got := strings.Join(writes, ","); got != "POST" {
+		t.Errorf("identical sweep wrote %s, expected only the original POST", got)
+	}
+	if issue.Title != "Release reminder: 1 unreleased commit" {
+		t.Errorf("unexpected age for unknown commit date: %q", issue.Title)
+	}
+}
