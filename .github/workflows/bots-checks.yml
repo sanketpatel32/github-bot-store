@@ -61,6 +61,8 @@ jobs:
   flaky-test-tracker:
     if: github.event_name == 'check_run' || github.event.workflow_run.event == 'pull_request'
     concurrency: flaky-test-history
+    # Only the trusted tracker saves its JSON history across completions.
+    cache-mode: write
     permissions:
       actions: read
       contents: read

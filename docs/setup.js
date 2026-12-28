@@ -73,6 +73,7 @@ const Setup = (() => {
     const lines = [`name: ${bot.name}`, "on:", ...events, "", "permissions:", ...permissions, ""];
     if (state || bot.schedule) lines.push("concurrency:", '  group: "${{ github.workflow }}"', "");
     lines.push("jobs:", "  run:");
+    if (bot.name === "flaky-test-tracker" && !dry) lines.push("    cache-mode: write");
     if (bot.gh_events.includes("workflow_run")) lines.push("    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'");
     if (bot.event_types?.pull_request?.length === 1 && bot.event_types.pull_request[0] === "closed") {
       lines.push("    if: github.event.pull_request.merged == true");
