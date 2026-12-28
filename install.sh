@@ -1,49 +1,48 @@
 #!/bin/sh
-# install.sh — install any bot from the store in one line:
-#   curl -fsSL https://raw.githubusercontent.com/sanketpatel32/github-bot-store/main/install.sh | sh -s stale-bot
-set -e
+# Install one published Linux bot. Set BOT_STORE_VERSION to pin a tag.
+set -eu
 
-bot="$1"
-if [ -z "$bot" ]; then
-  echo "usage: $0 <bot-name> [install-dir]"
-  echo "example: $0 stale-bot /usr/local/bin"
-  exit 1
-fi
-dir="${2:-/usr/local/bin}"
-arch=$(uname -m)
-case "$arch" in
-  x86_64) arch="amd64" ;;
-  aarch64|arm64) arch="arm64" ;;
-  *) echo "unsupported arch: $arch"; exit 1 ;;
+bot="${1:-}"
+case "$bot" in
+  ''|-*|*-|*--*|*[!a-z0-9-]*) echo "usage: $0 <bot-name> [install-dir]" >&2; exit 1 ;;
 esac
-os=$(uname -s | tr '[:upper:]' '[:lower:]')
-[ "$os" = "linux" ] || { echo "only linux binaries are published; build from source on $os"; exit 1; }
+dir="${2:-/usr/local/bin}"
+[ -d "$dir" ] || { echo "Installation directory does not exist." >&2; exit 1; }
+[ "$(uname -s)" = Linux ] || { echo "Only Linux binaries are published. Build from source on this platform." >&2; exit 1; }
+case "$(uname -m)" in
+  x86_64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) echo "Unsupported architecture. Build from source." >&2; exit 1 ;;
+esac
 
-base="https://github.com/sanketpatel32/github-bot-store/releases/latest/download"
+tag="${BOT_STORE_VERSION:-latest}"
+base="https://github.com/sanketpatel32/github-bot-store/releases"
+case "$tag" in
+  latest) base="$base/latest/download" ;;
+  *[!a-zA-Z0-9._-]*) echo "Invalid release tag." >&2; exit 1 ;;
+  v[0-9]*) base="$base/download/$tag" ;;
+  *) echo "Expected a release tag such as v0.1.1." >&2; exit 1 ;;
+esac
+
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-
-echo "downloading $bot-linux-$arch..."
-archive="$bot-linux-$arch.tar.gz"
+trap 'rm -rf -- "$tmp"' EXIT
+binary="$bot-linux-$arch"
+archive="$binary.tar.gz"
 curl -fsSL "$base/$archive" -o "$tmp/$archive"
 curl -fsSL "$base/checksums.txt" -o "$tmp/checksums.txt"
-
-echo "verifying checksum..."
-# sha256sum -c verifies by filename, so the archive must keep its release
-# name — renaming it before the check makes every valid download "fail".
-(cd "$tmp" && grep "$archive\$" checksums.txt | sha256sum -c -) || {
-  echo "CHECKSUM MISMATCH — aborting"
-  exit 1
-}
-
-tar -xzf "$tmp/$archive" -C "$tmp"
-bin=$(ls "$tmp" | grep "$bot-linux" | grep -v tar.gz | head -1)
-echo "installing to $dir/$bot (may need sudo)..."
+# Check just this exact release filename. A missing or duplicate checksum fails.
+(
+  cd "$tmp"
+  awk -v name="$archive" '$2 == name && length($1) == 64 { print $1 "  " name; n++ } END { if (n != 1) exit 1 }' checksums.txt > selected.txt
+  sha256sum -c selected.txt
+)
+# Stream only the expected regular file. No archive paths are installed.
+[ "$(tar -tzf "$tmp/$archive")" = "$binary" ] || { echo "Unexpected archive layout." >&2; exit 1; }
+tar -xOzf "$tmp/$archive" "$binary" > "$tmp/bot"
+[ -s "$tmp/bot" ] || { echo "Missing bot executable." >&2; exit 1; }
 if [ -w "$dir" ]; then
-  mv "$tmp/$bin" "$dir/$bot"
+  install -m 755 -- "$tmp/bot" "$dir/$bot"
 else
-  sudo mv "$tmp/$bin" "$dir/$bot"
+  sudo install -m 755 -- "$tmp/bot" "$dir/$bot"
 fi
-chmod +x "$dir/$bot" 2>/dev/null || sudo chmod +x "$dir/$bot"
-echo "installed: $dir/$bot"
-echo "next: $bot doctor   # validates your configuration"
+echo "Installed $dir/$bot"

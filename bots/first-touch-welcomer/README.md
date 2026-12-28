@@ -18,4 +18,4 @@ export GITHUB_TOKEN=... WEBHOOK_SECRET=...
 
 ## Notes
 
-- First-timer detection uses the search API: if the user has at most one item (the one just opened) in this repo, they get welcomed.
+- The bot welcomes first-time contributors. It skips bot accounts, owners, members and collaborators. It checks the author’s prior issues and PRs when GitHub reports no association.

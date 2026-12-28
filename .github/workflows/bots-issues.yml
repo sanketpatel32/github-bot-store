@@ -4,56 +4,67 @@ on:
   issues:
     types: [opened, edited]
 
-permissions:
-  issues: write
-  pull-requests: read
+permissions: {}
 
 jobs:
   first-touch-welcomer:
     if: github.event.action == 'opened'
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - &trusted-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26"
-          cache: true
+          cache: false
       - run: go run ./bots/first-touch-welcomer
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   duplicate-issue-hunter:
     if: github.event.action == 'opened'
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/duplicate-issue-hunter
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   keyword-issue-labeler:
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/keyword-issue-labeler
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+
   issue-form-validator:
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/issue-form-validator
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}

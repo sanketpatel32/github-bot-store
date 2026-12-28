@@ -10,6 +10,14 @@ Type=simple
 # run as an unprivileged user — the binary needs no special access
 User=bots
 Environment=GITHUB_TOKEN_FILE=/run/secrets/github_token
+Environment=BIND_ADDR=127.0.0.1
+Environment=DRY_RUN=true
+Environment=CLOSE_AFTER_DAYS=0
+Environment=EXEMPT_ASSIGNED=true
+Environment=EXEMPT_MILESTONE=true
+Environment=EXEMPT_PRS=true
+Environment=EXEMPT_BOTS=true
+Environment=MAX_ITEMS_PER_RUN=10
 Environment=WEBHOOK_SECRET_FILE=/run/secrets/webhook_secret
 Environment=ALLOWED_REPOS=yourorg/yourrepo
 # REPO is required by cron-style bots like stale-bot — without it the bot

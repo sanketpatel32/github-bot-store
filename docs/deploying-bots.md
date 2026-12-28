@@ -1,48 +1,57 @@
 # Deploy a bot
 
-Choose a bot in the [Bot Store](https://sanketpatel32.github.io/github-bot-store/) and open its setup. The bot's README and catalog entry list its required settings, events, and permissions.
+Check the [evidence](../README.md#what-gets-checked) first. If a workflow already handles the job, review its trigger, schedule and permissions before adding another one. The report never changes GitHub.
 
 ## GitHub Actions
 
-To use a coding agent, select **Copy AI prompt** and paste it into the agent with the target repository open. Review the workflow changes it proposes before pushing them.
+1. Choose **Configure bot** in a finding or **Set up** in the [library](index.html#gallery). Set the workflow name, thresholds or schedule. Keep **Dry run** selected.
+2. Open **Preview file** and inspect the permissions. Select **Download setup ZIP**. Unpack into a temporary directory and review the files before copying them to the target repository. Include the hidden `.github` folder.
+3. A new installation has `.github/workflows/<bot>.yml` and Go source under `.github/repo-triage/`. Commit both on the default branch. If the source directory already exists, review the differences before replacing anything shared with another bot. **Save YAML** or **Copy workflow** alone assumes that matching source is already present.
+4. For an existing bot, **Download update ZIP** puts the inactive example in `.github/repo-triage/examples/`. Merge settings into the existing job. Preserve unrelated permissions, schedules, exemptions, and state. For a job that already builds this repository’s own code, update the bot and shared helpers together.
+5. For scheduled bots, use **Run workflow** in Actions. For event-driven bots, inspect the next matching event. Review the dry-run log and the affected items. To enable writes, regenerate with dry run off and review the resulting permission changes. Removing only `DRY_RUN` from a preview workflow leaves a read-only token.
 
-1. To install manually, open the bot's setup and choose **Set up manually**, then **Copy workflow**. Paste it into `.github/workflows/<bot-name>.yml` in the repository you want to automate.
-2. Set the bot-specific values in the YAML. Keep the generated permissions and token reference unless the bot's README calls for different credentials.
-3. Put the workflow on the default branch. Open **Actions** and run it manually if **Run workflow** is available. For an event-driven bot, trigger one of the events listed in the YAML.
-4. Check the job log and confirm the intended result in GitHub, such as an issue label or a CI alert.
+The archive is generated locally from reviewed source in this checkout. It includes the selected bot, the common helpers, `go.mod` and the license. It needs no third-party Go packages. GitHub Actions sets up Go on its runner.
 
-Scheduled workflows run from the default branch and may start after the scheduled minute. [GitHub workflow troubleshooting](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows)
+### Reusable composite action
 
-For the [default-branch CI watchdog](../bots/default-branch-ci-watchdog/README.md), set `CI_WORKFLOW` to the workflow that runs on pushes to your default branch. The generated setup builds the watchdog from a pinned Bot Store commit. The watchdog needs Actions read and Issues write.
+If you already use this repository as a composite action, pin `uses` to a reviewed commit. With no `version` input the action builds the bot from the same source revision. An explicit release tag uses [the Linux installer](package-managers.md). Earlier release binaries may lack newer event handlers and workflow safeguards.
+
+Pass `bot` and a scoped `token`. Supply one `KEY=VALUE` line per bot setting in `env_config`. Unknown keys fail the action. The bot runs from `GITHUB_WORKSPACE` so a cache step can restore `stale-state.json` or `flaky-state.json` there. Use a trusted workspace and keep the action’s credentials out of PR code.
+
+### Pull requests and CI
+
+Keep untrusted builds on `pull_request` with read permissions. Metadata jobs use [pull_request_target](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target) and check out only trusted default-branch bot code. Never run the PR head, execute shell fragments from event fields, or consume untrusted artifacts or build caches in a privileged job. See [GitHub’s secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use#mitigating-the-risks-of-untrusted-code-checkout).
+
+- For the **PR check commenter**, **flaky tracker** and **auto-merger**, enter the exact `name` of the PR build workflow in `CI_WORKFLOW_NAME`. The generator adds the same name to [workflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run) and filters for completed PR runs. Keep the build and bot workflow names distinct. The bots also support their listed third-party check events.
+- For **default branch CI**, set `CI_WORKFLOW` to a filename or numeric workflow ID. A failed push finding supplies the ID. The watchdog maintains a separate issue per workflow.
+- Fork and [Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-on-actions) permissions depend on GitHub policy. Check the actual job permissions. Rejected writes fail the one-shot job. Do not enable write access to a job that executes PR code.
+- For **project sync**, provide the `GH_PAT` Actions secret with Projects write access and appropriate repository read permissions. The workflow’s own permissions cannot restrict that separate credential.
+
+### Limit the first run
+
+The generated stale, age, triage and review jobs set `MAX_ITEMS_PER_RUN=10`. Each affected issue or PR counts once even when it requires several API calls. The cap is configurable from 1 to 1,000. Existing self-hosted instances without this setting keep their previous scope.
+
+Stale cleanup starts with issues only, warning without closing. A positive `CLOSE_AFTER_DAYS` permits closure after a fresh warning. Keep the state cache for stale cleanup and flake detection. A stale label by itself never starts a timer. Cache eviction can lose history. Use a persistent volume when reliable retention is essential.
 
 ## Self-host
 
-Use the Linux binary for your architecture when the bot has a released asset. [Package installation](package-managers.md) and [release verification](verifying-releases.md) cover download and verification. To build from source, install Go 1.25 or later. This example builds the watchdog and assumes a token file at the path shown.
+Choose **Local Go build** or **Docker Compose** and enter the repository. Unzip into an empty directory outside your repository. The downloaded source includes changes since v0.1.1. For older Linux releases, see [packages](package-managers.md) and [signature verification](verifying-releases.md).
 
-```sh
-git clone https://github.com/sanketpatel32/github-bot-store.git
-cd github-bot-store
-go build -o default-branch-ci-watchdog ./bots/default-branch-ci-watchdog
-export GITHUB_TOKEN_FILE=/run/secrets/github_token
-export REPO=owner/repo CI_WORKFLOW=ci.yml
-./default-branch-ci-watchdog doctor
-./default-branch-ci-watchdog
-```
-
-From another terminal, run `curl -fsS http://127.0.0.1:8133/healthz` to check that the process is listening. Use the bot logs to check whether API calls and scheduled sweeps succeed.
-
-- **Scheduled bots** need `REPO` and any bot-specific settings. Keep one instance per watched target when the bot creates or updates shared state.
-- **Webhook bots** need a matching GitHub webhook secret. Set `WEBHOOK_SECRET_FILE` to its file, restrict accepted repositories with `ALLOWED_REPOS`, and expose the bot's `/webhook` route over HTTPS. Select the bot's documented GitHub events and use `application/json`. See the [reverse proxy example](../deploy/caddy-reverse-proxy.example).
-- **Long-running processes** can use the [systemd unit](../deploy/systemd-example.service) or the catalog's **Docker Compose** setup. Keep writable state and spool paths on persistent storage where the bot uses them.
+- **Go build** requires Go 1.25 or newer. Provide `/run/secrets/github_token` and, for a webhook bot, `/run/secrets/webhook_secret`. Inspect the script, then run `sh <bot>.sh`. It binds to loopback. Use a writable state directory.
+- **Compose** requires `GITHUB_TOKEN` and, for webhook bots, `WEBHOOK_SECRET` in the process environment. Inspect `compose.yml`, then run `docker compose up --build` from the extracted folder. The port binds to localhost. The named volume keeps state and the webhook spool. Use a distinct Compose project name per deployment.
+- **Webhook delivery** requires a matching secret, `application/json`, and HTTPS forwarding to `/webhook`. Restrict the repository list with `ALLOWED_REPOS`. See the [reverse proxy example](../deploy/caddy-reverse-proxy.example) and [permission table](permissions.md). The [gateway](../bots-runner/README.md) can route one webhook to multiple isolated bots.
+- **Multiple repositories** can use [local policy settings](repository-policies.md) for size tiers and reviewer mappings. The optional `BOT_LOGIN` identifies the account that owns managed issue and PR comments. Set it when running with a personal token or GitHub App.
+- **Rate limits** affect previews too. The client honors [GitHub’s retry headers](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#handle-rate-limit-errors-appropriately) across calls. A long delay fails the current job or keeps the signed delivery for later replay. Recheck the logs before retrying.
+- **Scheduled processes** use `REPO=owner/repo` and run immediately, then at intervals. Keep one active writer per target and persist any state files. The calendar selection in the generator applies to GitHub Actions.
 
 ## Troubleshoot
 
 | Symptom | What to check |
 | --- | --- |
-| Workflow does not start | Check the default branch, event filters, and workflow status in GitHub Actions. |
-| `Resource not accessible by integration` | Compare the job's token permissions with the [permission guide](permissions.md) and the bot README. |
-| Webhook returns `401` | Compare the configured secret with the one GitHub uses to sign the payload. |
-| Watchdog reports a missing workflow | Check the filename or ID in `CI_WORKFLOW`, the target repository, and the token's Actions access. |
-| `/healthz` responds but the bot does not act | Check the logs for event skips, rejected repositories, and GitHub API errors. |
+| Workflow never starts | Confirm the file is on the default branch and inspect its event filters. Check the exact upstream workflow name. |
+| Access denied | Check the failed API method, token scope, repository access and [permission reference](permissions.md). |
+| Webhook returns 401 | Match the configured secret and the original, unmodified request body. |
+| Missing watchdog workflow | Check the workflow filename or ID and the token’s Actions read access. |
+| Healthy process with no changes | Inspect dry-run mode, exemptions, event types, repository allowlists and API errors. |
 
-Use the [offline preview](preview.md) to run the provided webhook scenarios against a fake GitHub API before deploying.
+Use the [offline preview](preview.md) to replay events against a local API without credentials.

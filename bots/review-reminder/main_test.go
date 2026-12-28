@@ -16,7 +16,9 @@ func TestSweepRemindsOnlyOverdueReviewersOnce(t *testing.T) {
 	const base = "/repos/owner/repo"
 	now := time.Now()
 	var mu sync.Mutex
-	var comments []map[string]string
+	comments := []map[string]string{
+		{"body": marker + "\n@overdue please review", "created_at": now.Add(-48 * time.Hour).Format(time.RFC3339)},
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+base+"/pulls", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`[{"number":1}]`))
@@ -56,10 +58,10 @@ func TestSweepRemindsOnlyOverdueReviewersOnce(t *testing.T) {
 	sweep(client, "owner/repo", 30*time.Second)
 	mu.Lock()
 	defer mu.Unlock()
-	if len(comments) != 1 {
-		t.Fatalf("got %d comments, want one", len(comments))
+	if len(comments) != 2 {
+		t.Fatalf("got %d comments, want one old reminder and one after the new request", len(comments))
 	}
-	body := comments[0]["body"]
+	body := comments[1]["body"]
 	if !strings.Contains(body, "@overdue") || strings.Contains(body, "@recent") || strings.Contains(body, "@unknown") {
 		t.Errorf("expected only the overdue reviewer to be mentioned, got %q", body)
 	}

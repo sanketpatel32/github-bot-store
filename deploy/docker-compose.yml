@@ -1,7 +1,6 @@
-# Compose profile example — every bot as a tiny service sharing one network.
-# Tokens come from a .env file next to this one (see .env.example).
-version: "3.8"
-
+# Example from the project root:
+# docker compose --env-file .env -f deploy/docker-compose.yml up --build
+# Start in preview mode. Give each bot a separately scoped token when possible.
 services:
   pr-size-labeler:
     build:
@@ -9,14 +8,14 @@ services:
       dockerfile: deploy/Dockerfile
       args: { BOT: pr-size-labeler }
     environment:
-      GITHUB_TOKEN: ${GITHUB_TOKEN}
-      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      GITHUB_TOKEN: ${SIZE_TOKEN:-${GITHUB_TOKEN:?Set SIZE_TOKEN or GITHUB_TOKEN}}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?Set WEBHOOK_SECRET}
+      ALLOWED_REPOS: ${ALLOWED_REPOS:-${REPO:?Set REPO}}
+      DRY_RUN: "${SIZE_DRY_RUN:-true}"
       PORT: "8101"
-      ALLOWED_REPOS: ${ALLOWED_REPOS:-}
       SPOOL_DIR: /spool
-    volumes:
-      - spool-size:/spool
-    ports: ["8101:8101"]
+    volumes: ["spool-size:/spool"]
+    ports: ["127.0.0.1:8101:8101"]
     restart: unless-stopped
 
   stale-bot:
@@ -25,15 +24,21 @@ services:
       dockerfile: deploy/Dockerfile
       args: { BOT: stale-bot }
     environment:
-      GITHUB_TOKEN: ${GITHUB_TOKEN}
-      REPO: ${REPO}
+      GITHUB_TOKEN: ${STALE_TOKEN:-${GITHUB_TOKEN:?Set STALE_TOKEN or GITHUB_TOKEN}}
+      REPO: ${REPO:?Set REPO}
+      DRY_RUN: "${STALE_DRY_RUN:-true}"
+      CLOSE_AFTER_DAYS: "0"
+      EXEMPT_TITLE_PREFIXES: "[P0],[P1],[P2]"
+      EXEMPT_LABELS: "critical,urgent,P0,P1,P2"
+      EXEMPT_ASSIGNED: "true"
+      EXEMPT_MILESTONE: "true"
+      EXEMPT_BOTS: "true"
+      EXEMPT_PRS: "true"
+      MAX_ITEMS_PER_RUN: "10"
       PORT: "8103"
-      # close timers live in a state file — without a volume every container
-      # recreation resets them, making close timing unreliable (#139)
       STATE_FILE: /state/stale-state.json
-    volumes:
-      - stale-state:/state
-    ports: ["8103:8103"]
+    volumes: ["stale-state:/state"]
+    ports: ["127.0.0.1:8103:8103"]
     restart: unless-stopped
 
   auto-merger:
@@ -42,14 +47,16 @@ services:
       dockerfile: deploy/Dockerfile
       args: { BOT: auto-merger }
     environment:
-      GITHUB_TOKEN: ${GITHUB_TOKEN}
-      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      GITHUB_TOKEN: ${MERGE_TOKEN:-${GITHUB_TOKEN:?Set MERGE_TOKEN or GITHUB_TOKEN}}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?Set WEBHOOK_SECRET}
+      ALLOWED_REPOS: ${ALLOWED_REPOS:-${REPO:?Set REPO}}
+      DRY_RUN: "${MERGE_DRY_RUN:-true}"
+      CI_WORKFLOW_NAME: "${CI_WORKFLOW_NAME:-ci}"
       PORT: "8110"
       MERGE_METHOD: squash
       SPOOL_DIR: /spool
-    volumes:
-      - spool-merge:/spool
-    ports: ["8110:8110"]
+    volumes: ["spool-merge:/spool"]
+    ports: ["127.0.0.1:8110:8110"]
     restart: unless-stopped
 
 volumes:

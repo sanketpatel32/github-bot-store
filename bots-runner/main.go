@@ -1,158 +1,178 @@
-// bots-runner — optional all-in-one supervisor: runs several bots as child
-// processes in one command, restarts them on crash with backoff, and pipes
-// their logs through with a prefix. For people who'd rather manage one
-// process than fifteen.
-//
-// Usage: bots-runner stale-bot pr-size-labeler auto-merger
-// (binaries must be in PATH or same directory; config via env as usual)
+// bots-runner supervises standalone bots or fronts selected webhook bots with
+// a single signed endpoint. A child owns its own configuration and state.
 package main
 
 import (
+	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"log"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 )
 
-// live tracks each bot's currently running process so shutdown can stop
-// and reap every child — exiting without this leaves orphaned bots holding
-// the ports a replacement supervisor needs (#119)
-var live = struct {
-	sync.Mutex
-	procs map[string]*exec.Cmd
-}{procs: map[string]*exec.Cmd{}}
-
-func resolveBinary(name string) string {
-	// same directory as runner first, then PATH
-	if exe, err := os.Executable(); err == nil {
-		candidate := filepath.Join(filepath.Dir(exe), name)
-		if _, err := os.Stat(candidate); err == nil {
-			return candidate
-		}
-	}
-	return name // fall back to PATH lookup
+type child struct {
+	name, exe, dir string
+	env            []string
 }
 
-func supervise(name string, wg *sync.WaitGroup, stop <-chan struct{}) {
-	defer wg.Done()
+var botName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+func resolveBinary(name string) (string, error) {
+	if !botName.MatchString(name) {
+		return "", fmt.Errorf("invalid bot name %q", name)
+	}
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if exe, err := os.Executable(); err == nil {
+		candidate := filepath.Join(filepath.Dir(exe), name)
+		if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
+			return candidate, nil
+		}
+	}
+	return exec.LookPath(name)
+}
+
+func (c child) supervise(ctx context.Context) {
 	backoff := time.Second
-	for {
-		select {
-		case <-stop:
+	for ctx.Err() == nil {
+		cmd := exec.CommandContext(ctx, c.exe)
+		cmd.Env = c.env
+		cmd.Dir = c.dir
+		cmd.Stdout = &prefixWriter{c.name, os.Stdout}
+		cmd.Stderr = &prefixWriter{c.name, os.Stderr}
+		// CommandContext covers cancellation even between Start and Wait. WaitDelay
+		// gives children time to shut down before the final kill and reaping.
+		if runtime.GOOS != "windows" {
+			cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+		}
+		cmd.WaitDelay = 5 * time.Second
+		started := time.Now()
+		err := cmd.Run()
+		if ctx.Err() != nil {
 			return
-		default:
 		}
-		cmd := exec.Command(resolveBinary(name))
-		cmd.Stdout = &prefixWriter{prefix: "[" + name + "] ", w: os.Stdout}
-		cmd.Stderr = &prefixWriter{prefix: "[" + name + "] ", w: os.Stderr}
-		cmd.Env = os.Environ()
-		if err := cmd.Start(); err != nil {
-			log.Printf("[%s] failed to start: %v", name, err)
-			select {
-			case <-stop:
-				return
-			case <-time.After(backoff):
-			}
-			backoff = min(backoff*2, 60*time.Second)
-			continue
+		if time.Since(started) > time.Minute {
+			backoff = time.Second
 		}
-		log.Printf("[%s] started (pid %d)", name, cmd.Process.Pid)
-		live.Lock()
-		live.procs[name] = cmd
-		live.Unlock()
-		err := cmd.Wait()
-		live.Lock()
-		delete(live.procs, name)
-		live.Unlock()
+		log.Printf("[%s] exited (%v), restarting in %s", c.name, err, backoff)
 		select {
-		case <-stop:
-			return
-		default:
-		}
-		log.Printf("[%s] exited (%v) — restarting in %s", name, err, backoff)
-		select {
-		case <-stop:
+		case <-ctx.Done():
 			return
 		case <-time.After(backoff):
 		}
-		backoff = min(backoff*2, 60*time.Second)
+		backoff = min(2*backoff, time.Minute)
 	}
 }
 
 type prefixWriter struct {
-	prefix string
-	w      *os.File
+	name string
+	w    *os.File
 }
 
 func (p *prefixWriter) Write(b []byte) (int, error) {
-	lines := strings.Split(string(b), "\n")
-	for i, line := range lines {
-		if line == "" && i == len(lines)-1 {
-			continue
-		}
-		fmt.Fprintf(p.w, "%s%s\n", p.prefix, line)
+	for _, line := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
+		fmt.Fprintf(p.w, "[%s] %s\n", p.name, line)
 	}
 	return len(b), nil
 }
 
-func min(a, b time.Duration) time.Duration {
-	if a < b {
-		return a
+func standalone(names []string) ([]child, error) {
+	seen := map[string]bool{}
+	var children []child
+	for _, name := range names {
+		if seen[name] {
+			return nil, fmt.Errorf("duplicate bot %s", name)
+		}
+		seen[name] = true
+		exe, err := resolveBinary(name)
+		if err != nil {
+			return nil, err
+		}
+		env := os.Environ()
+		if len(names) > 1 {
+			env = append(env, "PORT=")
+			if spool := os.Getenv("SPOOL_DIR"); spool != "" {
+				env = append(env, "SPOOL_DIR="+filepath.Join(spool, name))
+			}
+		}
+		children = append(children, child{name: name, exe: exe, env: env})
 	}
-	return b
+	return children, nil
+}
+
+func run(ctx context.Context, children []child, g *gateway) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	var wg sync.WaitGroup
+	var srv *http.Server
+	var listener net.Listener
+	if g != nil {
+		var err error
+		listener, err = net.Listen("tcp", g.address)
+		if err != nil {
+			return err
+		}
+		srv = &http.Server{Handler: g, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
+	}
+	for _, c := range children {
+		wg.Go(func() { c.supervise(ctx) })
+	}
+	var err error
+	if srv != nil {
+		log.Printf("gateway on %s with %d bots", g.address, len(children))
+		wg.Go(func() {
+			<-ctx.Done()
+			grace, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if srv.Shutdown(grace) != nil {
+				srv.Close()
+			}
+		})
+		if err = srv.Serve(listener); errors.Is(err, http.ErrServerClosed) {
+			err = nil
+		}
+	} else {
+		<-ctx.Done()
+	}
+	stop()
+	wg.Wait()
+	return err
 }
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Println("usage: bots-runner <bot> [<bot>...]\nexample: bots-runner stale-bot pr-size-labeler auto-merger")
-		os.Exit(1)
+	config := flag.String("config", "", "versioned gateway settings file")
+	manifest := flag.String("manifest", "manifest.json", "trusted catalog for webhook subscriptions")
+	flag.Parse()
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+	var children []child
+	var g *gateway
+	var err error
+	switch {
+	case *config != "" && flag.NArg() == 0:
+		g, children, err = loadGateway(*config, *manifest)
+	case *config == "" && flag.NArg() > 0:
+		children, err = standalone(flag.Args())
+	default:
+		log.Fatal("usage: bots-runner <bot> [<bot>...] or bots-runner -config gateway.json")
 	}
-	names := os.Args[1:]
-	log.Printf("supervising %d bots: %s", len(names), strings.Join(names, ", "))
-
-	stop := make(chan struct{})
-	var wg sync.WaitGroup
-	for _, name := range names {
-		wg.Add(1)
-		go supervise(name, &wg, stop)
+	if err != nil {
+		log.Fatal(err)
 	}
-
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	<-sig
-	log.Printf("shutting down — stopping children")
-	close(stop)
-	// signal every child explicitly and wait for reaping — a SIGTERM aimed
-	// at the supervisor alone does not reach them (#119)
-	live.Lock()
-	for name, cmd := range live.procs {
-		log.Printf("[%s] sending SIGTERM to pid %d", name, cmd.Process.Pid)
-		cmd.Process.Signal(syscall.SIGTERM)
+	if err := run(ctx, children, g); err != nil {
+		log.Fatal(err)
 	}
-	live.Unlock()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		live.Lock()
-		remaining := len(live.procs)
-		live.Unlock()
-		if remaining == 0 {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	live.Lock()
-	for name, cmd := range live.procs {
-		log.Printf("[%s] still alive after grace period — SIGKILL", name)
-		cmd.Process.Kill()
-	}
-	live.Unlock()
-	wg.Wait()
-	log.Printf("all children stopped")
-	os.Exit(0)
 }

@@ -22,6 +22,7 @@ import (
 	"math/rand"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -163,7 +164,7 @@ func (c *Client) recordAPI() {
 // Opt-in per bot; nothing is sent when the env var is unset.
 func Notify(bot, message string) {
 	url := os.Getenv("NOTIFY_WEBHOOK_URL")
-	if url == "" {
+	if url == "" || os.Getenv("DRY_RUN") == "true" {
 		return
 	}
 	payload := map[string]string{"text": fmt.Sprintf("[%s] %s", bot, message), "content": fmt.Sprintf("[%s] %s", bot, message)}
@@ -174,7 +175,8 @@ func Notify(bot, message string) {
 	hc := &http.Client{Timeout: 5 * time.Second}
 	resp, err := hc.Post(url, "application/json", bytes.NewReader(data))
 	if err != nil {
-		log.Printf("notify: %v", err)
+		// The URL is often a bearer secret. Transport errors can contain it.
+		log.Print("notify: webhook delivery failed")
 		return
 	}
 	resp.Body.Close()
@@ -192,7 +194,7 @@ func Notify(bot, message string) {
 // is the timer).
 func ServeCron(cfg Config, name string, interval time.Duration, fn func()) {
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
-		fn()
+		RunOnce(name, fn)
 		return
 	}
 	go func() {
@@ -367,14 +369,15 @@ type Config struct {
 	// AllowedRepos restricts webhook processing to these full repo names
 	// (owner/repo). Empty means all repos allowed (#15).
 	AllowedRepos map[string]bool
+	Policies     Policies
 }
 
 // LoadConfig reads env vars and exits with a helpful message if the token is missing.
 // defaultPort is used when PORT is not set.
-// secretOrFile reads a secret from an env var, falling back to reading it
+// ReadSecret reads a secret from an env var, falling back to reading it
 // from the file named by the "<NAME>_FILE" variant — the pattern used by
 // Docker secrets and systemd credentials (#71).
-func secretOrFile(name string) string {
+func ReadSecret(name string) string {
 	if v := os.Getenv(name); v != "" {
 		return v
 	}
@@ -389,6 +392,18 @@ func secretOrFile(name string) string {
 }
 
 func LoadConfig(botName, defaultPort string) Config {
+	// Validate the exact startup policy offline, before loading credentials.
+	if len(os.Args) > 1 && os.Args[1] == "check-policy" {
+		if len(os.Args) != 3 || os.Args[2] == "" {
+			log.Fatalf("usage: %s check-policy FILE", botName)
+		}
+		policies, err := LoadPolicies(os.Args[2])
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("Valid policy version %d with %d repository overrides\n", policies.Version, len(policies.Repositories))
+		os.Exit(0)
+	}
 	// version needs no configuration at all — a freshly downloaded binary
 	// must answer `<bot> version` even with no token in sight, otherwise the
 	// very first thing a new user tries fails
@@ -397,9 +412,16 @@ func LoadConfig(botName, defaultPort string) Config {
 		os.Exit(0)
 	}
 	cfg := Config{
-		Token:  secretOrFile("GITHUB_TOKEN"),
-		Secret: secretOrFile("WEBHOOK_SECRET"),
+		Token:  ReadSecret("GITHUB_TOKEN"),
+		Secret: ReadSecret("WEBHOOK_SECRET"),
 		Port:   os.Getenv("PORT"),
+	}
+	if raw := os.Getenv("DRY_RUN"); raw != "" {
+		preview, err := strconv.ParseBool(strings.TrimSpace(raw))
+		if err != nil {
+			log.Fatalf("[%s] DRY_RUN must be true or false", botName)
+		}
+		os.Setenv("DRY_RUN", strconv.FormatBool(preview))
 	}
 	if cfg.Token == "" && appCfg == nil {
 		// either a static token or complete, valid app credentials will do —
@@ -415,14 +437,6 @@ func LoadConfig(botName, defaultPort string) Config {
 			log.Fatalf("[%s] PORT %q is not a valid port number", botName, os.Getenv("PORT"))
 		}
 	}
-	if list := os.Getenv("ALLOWED_REPOS"); list != "" {
-		for _, r := range strings.Split(list, ",") {
-			r = strings.TrimSpace(r)
-			if r != "" && !strings.Contains(r, "/") {
-				log.Fatalf("[%s] ALLOWED_REPOS entry %q must be owner/repo", botName, r)
-			}
-		}
-	}
 	if cfg.Port == "" {
 		cfg.Port = defaultPort
 	}
@@ -430,9 +444,22 @@ func LoadConfig(botName, defaultPort string) Config {
 		cfg.AllowedRepos = map[string]bool{}
 		for _, r := range strings.Split(list, ",") {
 			if r = strings.TrimSpace(r); r != "" {
-				cfg.AllowedRepos[r] = true
+				if !ValidRepository(r) {
+					log.Fatalf("[%s] ALLOWED_REPOS entry %q must be owner/repo", botName, r)
+				}
+				cfg.AllowedRepos[strings.ToLower(r)] = true
 			}
 		}
+		if len(cfg.AllowedRepos) == 0 {
+			log.Fatalf("[%s] ALLOWED_REPOS must name at least one repository", botName)
+		}
+	}
+	if filename := os.Getenv("REPO_POLICY_FILE"); filename != "" {
+		policies, err := LoadPolicies(filename)
+		if err != nil {
+			log.Fatalf("[%s] REPO_POLICY_FILE: %v", botName, err)
+		}
+		cfg.Policies = policies
 	}
 	return cfg
 }
@@ -446,10 +473,14 @@ func VerifySignature(secret string, body []byte, sigHeader string) bool {
 	if len(sigHeader) < 7 || sigHeader[:7] != "sha256=" {
 		return false
 	}
+	return hmac.Equal([]byte(SignWebhook(secret, body)), []byte(sigHeader))
+}
+
+// SignWebhook authenticates a verified event forwarded to a local child.
+func SignWebhook(secret string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
-	expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-	return hmac.Equal([]byte(expected), []byte(sigHeader))
+	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
 
 // WebhookHandler is a function that receives the GitHub event type
@@ -480,12 +511,37 @@ func RunAction(name string, handler WebhookHandler) bool {
 	eventName := os.Getenv("GITHUB_EVENT_NAME")
 	data, err := os.ReadFile(eventPath)
 	if err != nil {
-		log.Printf("[%s] no actions event payload at %s: %v", name, eventPath, err)
-		return true
+		log.Fatalf("[%s] cannot read Actions event: %v", name, err)
+	}
+	var event struct {
+		Repository struct {
+			FullName string `json:"full_name"`
+		} `json:"repository"`
+	}
+	if json.Unmarshal(data, &event) != nil || eventName == "" || !ValidRepository(event.Repository.FullName) {
+		log.Fatalf("[%s] invalid GitHub Actions event or missing repository", name)
+	}
+	if repo := os.Getenv("GITHUB_REPOSITORY"); repo != "" && !strings.EqualFold(repo, event.Repository.FullName) {
+		log.Fatalf("[%s] event repository differs from the workflow repository", name)
+	}
+	// The payload shape is shared. The workflow, not the pull request, supplies
+	// the trusted executable for metadata-only target events.
+	if eventName == "pull_request_target" {
+		eventName = "pull_request"
 	}
 	log.Printf("[%s] running as GitHub Action for event %q", name, eventName)
-	handler(eventName, data)
+	RunOnce(name, func() { handler(eventName, data) })
 	return true
+}
+
+// RunOnce is the single-process Actions boundary. A handler can log and skip
+// one failed operation in a long-running server. A one-shot job must report it.
+func RunOnce(name string, fn func()) {
+	before := apiFailureCount()
+	fn()
+	if failed := apiFailureCount() - before; failed > 0 {
+		log.Fatalf("[%s] %d GitHub API operations failed. Check token permissions and the preceding errors.", name, failed)
+	}
 }
 
 // apiFailures counts API calls that failed after all retries — the spool
@@ -499,6 +555,13 @@ func recordAPIFailure() {
 	apiFailures.Lock()
 	apiFailures.n++
 	apiFailures.Unlock()
+}
+
+// ReportFailure also marks invalid success responses and local persistence
+// errors as failures. An Actions job must not go green on an unknown outcome.
+func ReportFailure(format string, args ...any) {
+	recordAPIFailure()
+	log.Printf(format, args...)
 }
 
 func apiFailureCount() int {
@@ -517,6 +580,7 @@ type spooledEvent struct {
 	Delivery string `json:"delivery"`
 	Payload  []byte `json:"payload"`
 	Attempts int    `json:"attempts"`
+	Preview  bool   `json:"preview,omitempty"`
 }
 
 func spoolPath(dir, delivery string) string {
@@ -529,17 +593,17 @@ func spoolPath(dir, delivery string) string {
 }
 
 func writeSpool(dir, event, delivery string, payload []byte) error {
-	data, err := json.Marshal(spooledEvent{Event: event, Delivery: delivery, Payload: payload})
+	data, err := json.Marshal(spooledEvent{Event: event, Delivery: delivery, Payload: payload, Preview: os.Getenv("DRY_RUN") == "true"})
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(spoolPath(dir, delivery), data, 0o600)
+	return writeAtomic(spoolPath(dir, delivery), data)
 }
 
 const maxSpoolAttempts = 3
 
 // keepForReplay increments the delivery's attempt counter in place; past
-// the cap the event is dropped with an error rather than retried forever.
+// the cap the event is set aside for manual inspection.
 func keepForReplay(dir, delivery, name string) {
 	p := spoolPath(dir, delivery)
 	data, err := os.ReadFile(p)
@@ -552,19 +616,24 @@ func keepForReplay(dir, delivery, name string) {
 	}
 	se.Attempts++
 	if se.Attempts > maxSpoolAttempts {
-		log.Printf("[%s] delivery %s failed %d times — dropping (manual replay needed)", name, delivery, se.Attempts)
-		os.Remove(p)
+		if err := os.Rename(p, p+".failed"); err != nil {
+			log.Printf("[%s] could not quarantine delivery: %v", name, err)
+		} else {
+			log.Printf("[%s] delivery %s failed %d times, saved for review", name, delivery, se.Attempts)
+		}
 		return
 	}
 	if out, err := json.Marshal(se); err == nil {
-		os.WriteFile(p, out, 0o600)
+		if err := writeAtomic(p, out); err != nil {
+			log.Printf("[%s] update retry state: %v", name, err)
+		}
 	}
 	log.Printf("[%s] delivery %s kept for replay (attempt %d/%d) — API failures during handling",
 		name, delivery, se.Attempts, maxSpoolAttempts)
 }
 
 // replaySpool re-processes any deliveries left over from a crash.
-func replaySpool(dir, name string, handler WebhookHandler) {
+func replaySpool(dir, name string, allowed map[string]bool, handler WebhookHandler) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -578,18 +647,51 @@ func replaySpool(dir, name string, handler WebhookHandler) {
 			continue
 		}
 		var se spooledEvent
-		if json.Unmarshal(data, &se) != nil {
+		if json.Unmarshal(data, &se) != nil || !validDelivery.MatchString(se.Delivery) || se.Delivery+".json" != e.Name() {
+			continue
+		}
+		var envelope struct {
+			Repo struct {
+				FullName string `json:"full_name"`
+			} `json:"repository"`
+		}
+		if json.Unmarshal(se.Payload, &envelope) != nil || (len(allowed) > 0 && !allowed[strings.ToLower(envelope.Repo.FullName)]) || se.Preview != (os.Getenv("DRY_RUN") == "true") {
+			log.Printf("[%s] withheld delivery %s: policy or preview setting changed", name, se.Delivery)
 			continue
 		}
 		log.Printf("[%s] replaying spooled delivery %s", name, se.Delivery)
-		failuresBefore := apiFailureCount()
-		handler(se.Event, se.Payload)
-		if apiFailureCount() > failuresBefore {
-			keepForReplay(dir, se.Delivery, name)
-		} else {
-			os.Remove(dir + "/" + e.Name())
-		}
+		processDelivery(dir, name, se.Delivery, se.Event, se.Payload, handler)
 	}
+}
+
+var validDelivery = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
+var spoolWorker sync.Mutex
+
+func processDelivery(dir, name, delivery, event string, data []byte, handler WebhookHandler) {
+	// Failure counters are process-wide. Serialize durable work within one
+	// bot so an unrelated, concurrent failure cannot replay a successful write.
+	if dir != "" {
+		spoolWorker.Lock()
+		defer spoolWorker.Unlock()
+	}
+	before := apiFailureCount()
+	defer func() {
+		recovered := recover()
+		if recovered != nil || apiFailureCount() > before {
+			recordError(event)
+			if recovered != nil {
+				log.Printf("[%s] panic handling %s", name, event)
+			}
+			if dir != "" {
+				keepForReplay(dir, delivery, name)
+			}
+		} else if dir != "" {
+			if err := os.Remove(spoolPath(dir, delivery)); err != nil {
+				log.Printf("[%s] clear delivery %s: %v", name, delivery, err)
+			}
+		}
+	}()
+	handler(event, data)
 }
 
 // Serve starts the bot's HTTP server: POST /webhook plus GET /healthz.
@@ -618,7 +720,7 @@ func Serve(cfg Config, name string, handler WebhookHandler) {
 			log.Fatalf("[%s] SPOOL_DIR %q is not writable: %v", name, dir, err)
 		}
 		os.Remove(probe)
-		replaySpool(dir, name, handler)
+		replaySpool(dir, name, cfg.AllowedRepos, handler)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -634,7 +736,7 @@ func Serve(cfg Config, name string, handler WebhookHandler) {
 			http.Error(w, "payload too large (1MB max)", http.StatusRequestEntityTooLarge)
 			return
 		}
-		if r.Header.Get("X-GitHub-Event") == "" || r.Header.Get("X-GitHub-Delivery") == "" {
+		if r.Header.Get("X-GitHub-Event") == "" || !validDelivery.MatchString(r.Header.Get("X-GitHub-Delivery")) {
 			http.Error(w, "missing github event headers", http.StatusBadRequest)
 			return
 		}
@@ -694,8 +796,7 @@ func Serve(cfg Config, name string, handler WebhookHandler) {
 					FullName string `json:"full_name"`
 				} `json:"repository"`
 			}
-			if json.Unmarshal(body, &meta) == nil && meta.Repo.FullName != "" &&
-				!cfg.AllowedRepos[meta.Repo.FullName] {
+			if json.Unmarshal(body, &meta) != nil || !cfg.AllowedRepos[strings.ToLower(meta.Repo.FullName)] {
 				log.Printf("[%s] repo %s not in ALLOWED_REPOS — ignoring", name, meta.Repo.FullName)
 				w.WriteHeader(http.StatusAccepted)
 				return
@@ -713,8 +814,7 @@ func Serve(cfg Config, name string, handler WebhookHandler) {
 		spoolDir := os.Getenv("SPOOL_DIR")
 		if spoolDir != "" {
 			if err := writeSpool(spoolDir, event, deliveryID, body); err != nil {
-				// 500 so GitHub redelivers instead of believing the event was
-				// durably accepted — it wasn't (#103)
+				// Return an error so the operator can redeliver the event.
 				unseeDelivery(deliveryID)
 				log.Printf("[%s] spool write failed: %v — refusing", name, err)
 				http.Error(w, "spool write failed — retry", http.StatusInternalServerError)
@@ -722,31 +822,12 @@ func Serve(cfg Config, name string, handler WebhookHandler) {
 			}
 		}
 		recordEvent(event)
-		job := func() {
-			defer func() {
-				if rec := recover(); rec != nil {
-					recordError(event)
-					log.Printf("[%s] panic handling %s: %v — delivery stays in spool for replay", name, event, rec)
-				}
-			}()
-			failuresBefore := apiFailureCount()
-			handler(event, body)
-			if spoolDir != "" {
-				// if API calls failed during handling, the bot's actions may
-				// not have landed — deleting the only copy of the delivery
-				// would silently drop work (#132). Keep it for replay, but
-				// bounded: permanent failures must not loop forever.
-				if apiFailureCount() > failuresBefore {
-					keepForReplay(spoolDir, deliveryID, name)
-				} else {
-					os.Remove(spoolPath(spoolDir, deliveryID))
-				}
-			}
-		}
+		job := func() { processDelivery(spoolDir, name, deliveryID, event, body, handler) }
 		if !dispatch(job) {
 			// workers saturated — forget the dedupe record so the redelivery
 			// this 429 triggers is actually processed (#102)
 			unseeDelivery(deliveryID)
+			w.Header().Set("Retry-After", "5")
 			http.Error(w, "busy — retry", http.StatusTooManyRequests)
 			return
 		}
@@ -797,7 +878,7 @@ var appCfg *appConfig
 func init() {
 	appID := os.Getenv("GITHUB_APP_ID")
 	instID := os.Getenv("GITHUB_APP_INSTALLATION_ID")
-	keyPEM := secretOrFile("GITHUB_APP_PRIVATE_KEY")
+	keyPEM := ReadSecret("GITHUB_APP_PRIVATE_KEY")
 	if appID == "" || instID == "" || keyPEM == "" {
 		return
 	}
@@ -893,8 +974,9 @@ func (c *Client) authToken() string {
 
 // Client is a minimal authenticated GitHub REST client.
 type Client struct {
-	Token string
-	hc    *http.Client
+	Token  string
+	hc     *http.Client
+	budget requestBudget
 }
 
 // apiBase is the REST API root — GITHUB_API_URL overrides it for GitHub
@@ -945,6 +1027,10 @@ func (c *Client) do(method, path string, payload any, attempts int) ([]byte, err
 		log.Printf("dry-run: would %s %s", method, path)
 		return []byte(`{}`), nil
 	}
+	if err := c.budget.before(method != "GET" && method != "HEAD"); err != nil {
+		recordAPIFailure()
+		return nil, err
+	}
 	c.recordAPI()
 	req, err := http.NewRequest(method, apiBase()+path, reader)
 	if err != nil {
@@ -978,32 +1064,29 @@ func (c *Client) do(method, path string, payload any, attempts int) ([]byte, err
 			time.Sleep(retryBackoff(attempt))
 			continue
 		}
-		// retry on server errors and secondary rate limits
-		if resp.StatusCode == 502 || resp.StatusCode == 503 ||
-			(resp.StatusCode == 429) || (resp.StatusCode == 403 && resp.Header.Get("X-RateLimit-Remaining") == "0") {
-			if attempts == 1 {
-				break
-			}
-			wait := retryBackoff(attempt)
-			if rs := resp.Header.Get("Retry-After"); rs != "" {
-				if secs, cerr := strconv.Atoi(rs); cerr == nil {
-					wait = time.Duration(secs) * time.Second
-				}
-			}
-			resp.Body.Close()
-			if attempt == attempts-1 {
-				recordAPIFailure()
-				return nil, fmt.Errorf("github %s %s: %d after retries", method, path, resp.StatusCode)
-			}
-			time.Sleep(wait)
-			continue
+		wait, retry := c.budget.retry(resp, attempt)
+		if !retry || attempt+1 == attempts {
+			break
 		}
-		break
+		resp.Body.Close()
+		time.Sleep(wait)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode >= 300 {
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
 		recordAPIFailure()
+		return nil, err
+	}
+	if resp.StatusCode >= 300 {
+		// A lookup for an optional file, release or label may legitimately
+		// miss. Creating a label that already exists is also idempotent.
+		exists := method == "POST" && strings.HasSuffix(path, "/labels") &&
+			resp.StatusCode == http.StatusUnprocessableEntity && bytes.Contains(body, []byte(`"already_exists"`))
+		missing := resp.StatusCode == http.StatusNotFound && (isRead || method == "DELETE")
+		if !exists && !missing {
+			recordAPIFailure()
+			log.Printf("GitHub rejected %s (HTTP %d)", method, resp.StatusCode)
+		}
 		return body, &APIError{Method: method, Path: path, Status: resp.StatusCode, Body: string(body)}
 	}
 	return body, nil
@@ -1035,18 +1118,24 @@ func rewindBody(req *http.Request) error {
 
 // ---- GraphQL support (discussions, projects v2) ----
 
+var graphMutation = regexp.MustCompile(`\bmutation\b`)
+
 // GraphQL executes a query against the GitHub GraphQL API and returns the
 // raw "data" payload. Needed for the few surfaces REST doesn't cover:
 // discussions and Projects v2.
 func (c *Client) GraphQL(query string, variables map[string]any) (json.RawMessage, error) {
-	// dry-run parity with the REST path (#101): mutations must not leave the
-	// process in preview mode. Detection is heuristic — the operation keyword
-	// is the first meaningful token of the document — which is exact for every
-	// caller in this repo since none lead with whitespace or comments.
-	if os.Getenv("DRY_RUN") == "true" && strings.HasPrefix(strings.TrimSpace(query), "mutation") {
+	// The bot queries are static and use variables. Fail closed for any
+	// document containing a mutation, including after comments or fragments.
+	isMutation := graphMutation.MatchString(query)
+	if os.Getenv("DRY_RUN") == "true" && isMutation {
 		Logf("graphql", "dry-run", "DRY_RUN: skipping mutation %.60s", query)
 		return json.RawMessage(`{"data":{"dryRun":true}}`), nil
 	}
+	if err := c.budget.before(isMutation); err != nil {
+		recordAPIFailure()
+		return nil, err
+	}
+	c.recordAPI()
 	payload := map[string]any{"query": query}
 	if variables != nil {
 		payload["variables"] = variables
@@ -1066,7 +1155,6 @@ func (c *Client) GraphQL(query string, variables map[string]any) (json.RawMessag
 	// idempotent so network errors retry freely; mutations retry only on
 	// definitive server responses, never on network uncertainty — mirroring
 	// the REST write policy.
-	isMutation := strings.HasPrefix(strings.TrimSpace(query), "mutation")
 	var resp *http.Response
 	for attempt := 0; attempt < 4; attempt++ {
 		if attempt > 0 {
@@ -1084,26 +1172,19 @@ func (c *Client) GraphQL(query string, variables map[string]any) (json.RawMessag
 			time.Sleep(retryBackoff(attempt))
 			continue
 		}
-		if resp.StatusCode == 502 || resp.StatusCode == 503 || resp.StatusCode == 429 ||
-			(resp.StatusCode == 403 && resp.Header.Get("X-RateLimit-Remaining") == "0") {
-			wait := retryBackoff(attempt)
-			if rs := resp.Header.Get("Retry-After"); rs != "" {
-				if secs, cerr := strconv.Atoi(rs); cerr == nil {
-					wait = time.Duration(secs) * time.Second
-				}
-			}
-			resp.Body.Close()
-			if attempt == 3 {
-				recordAPIFailure()
-				return nil, fmt.Errorf("graphql: %d after retries", resp.StatusCode)
-			}
-			time.Sleep(wait)
-			continue
+		wait, retry := c.budget.retry(resp, attempt)
+		if !retry || attempt == 3 {
+			break
 		}
-		break
+		resp.Body.Close()
+		time.Sleep(wait)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		recordAPIFailure()
+		return nil, err
+	}
 	if resp.StatusCode >= 300 {
 		recordAPIFailure()
 		return nil, &APIError{Method: "POST", Path: "/graphql", Status: resp.StatusCode, Body: string(body)}
@@ -1116,12 +1197,16 @@ func (c *Client) GraphQL(query string, variables map[string]any) (json.RawMessag
 		} `json:"errors"`
 	}
 	if err := json.Unmarshal(body, &result); err != nil {
+		recordAPIFailure()
 		return nil, err
 	}
 	if len(result.Errors) > 0 {
 		// NOT_FOUND is GitHub answering, not GitHub failing — e.g. the
 		// owner-type probe in project-board-sync. It must not trip the spool.
-		if result.Errors[0].Type != "NOT_FOUND" {
+		if result.Errors[0].Type == "RATE_LIMITED" {
+			c.budget.deferRequests(cooldown(resp.Header, time.Now()))
+		}
+		if isMutation || result.Errors[0].Type != "NOT_FOUND" {
 			recordAPIFailure()
 		}
 		return nil, fmt.Errorf("graphql: %s", result.Errors[0].Message)
@@ -1129,9 +1214,14 @@ func (c *Client) GraphQL(query string, variables map[string]any) (json.RawMessag
 	return result.Data, nil
 }
 
-// GetAll follows Link-header pagination and returns concatenated JSON array items
+// GetAll uses page-based pagination and returns concatenated JSON array items
 // for list endpoints. Pass a path without per_page; it appends per_page=100.
 func (c *Client) GetAll(path string) ([]json.RawMessage, error) {
+	return c.GetUntil(path, nil)
+}
+
+// GetUntil stops at the first excluded item on an explicitly sorted endpoint.
+func (c *Client) GetUntil(path string, stop func(json.RawMessage) bool) ([]json.RawMessage, error) {
 	sep := "?"
 	if strings.Contains(path, "?") {
 		sep = "&"
@@ -1143,11 +1233,24 @@ func (c *Client) GetAll(path string) ([]json.RawMessage, error) {
 	for page := 1; ; page++ {
 		body, err := c.Do("GET", fmt.Sprintf("%s%sper_page=100&page=%d", path, sep, page), nil)
 		if err != nil {
+			// An empty collection is a successful array response. GitHub can
+			// return 404 instead of 403 when the token lacks permission.
+			if IsNotFound(err) {
+				ReportFailure("required list unavailable: %s", path)
+			}
 			return all, err
 		}
 		var chunk []json.RawMessage
-		if err := json.Unmarshal(body, &chunk); err != nil {
+		if err := json.Unmarshal(body, &chunk); err != nil || chunk == nil {
+			recordAPIFailure()
 			return all, fmt.Errorf("github GET %s page %d: not a JSON array", path, page)
+		}
+		if stop != nil {
+			for i, item := range chunk {
+				if stop(item) {
+					return append(all, chunk[:i]...), nil
+				}
+			}
 		}
 		all = append(all, chunk...)
 		if len(chunk) < 100 {
@@ -1180,7 +1283,7 @@ func nextLink(header string) string {
 
 // Comment posts a comment on an issue or PR.
 func (c *Client) Comment(repo string, number int, body string) error {
-	_, err := c.Do("POST", fmt.Sprintf("/repos/%s/issues/%d/comments", repo, number),
+	_, err := c.DoOnce("POST", fmt.Sprintf("/repos/%s/issues/%d/comments", repo, number),
 		map[string]string{"body": body})
 	return err
 }
@@ -1197,9 +1300,15 @@ func (c *Client) EnsureLabel(repo, name, color, description string) {
 	_, err := c.Do("POST", fmt.Sprintf("/repos/%s/labels", repo), map[string]string{
 		"name": name, "color": color, "description": description,
 	})
-	if err != nil {
-		log.Printf("ensure label %s: %v (usually fine — it exists)", name, err)
+	if err != nil && !labelExists(err) {
+		log.Printf("ensure label %s: %v", name, err)
 	}
+}
+
+func labelExists(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Status == http.StatusUnprocessableEntity &&
+		strings.Contains(apiErr.Body, `"already_exists"`)
 }
 
 // SweepInterval reads SWEEP_INTERVAL_HOURS (default 24) as a duration,

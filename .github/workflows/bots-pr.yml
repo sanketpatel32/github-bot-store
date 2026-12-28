@@ -1,172 +1,208 @@
 name: bots — pull requests
 
-# Self-hosting: this repo uses its own bots, run as GitHub Actions.
-# Each job is one bot, compiled and run once per event.
-
+# Metadata only. Build the trusted default branch and never fetch PR code,
+# artifacts or dependencies. The read-only CI job executes the PR itself.
 on:
-  pull_request:
-    types: [opened, edited, synchronize, reopened, closed, labeled, unlabeled]
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, closed, labeled, ready_for_review, unlabeled]
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  statuses: write
-  checks: read
+permissions: {}
 
 jobs:
   pr-size-labeler:
-    if: github.event.action != 'closed'
+    if: contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - &trusted-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26"
-          cache: true
+          cache: false
       - run: go run ./bots/pr-size-labeler
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   conventional-pr-check:
-    if: github.event.action != 'closed'
+    if: contains(fromJSON('["opened","edited","synchronize","reopened"]'), github.event.action)
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/conventional-pr-check
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   pr-template-checker:
-    if: github.event.action == 'opened' || github.event.action == 'edited'
+    if: contains(fromJSON('["opened","edited","synchronize"]'), github.event.action)
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/pr-template-checker
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   first-touch-welcomer:
     if: github.event.action == 'opened'
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/first-touch-welcomer
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   branch-sweeper:
-    if: github.event.action == 'closed'
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    permissions:
+      contents: write
+      pull-requests: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/branch-sweeper
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   release-drafter:
-    if: github.event.action == 'closed'
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    permissions:
+      contents: write
+      pull-requests: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/release-drafter
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   auto-merger:
+    if: contains(fromJSON('["opened","labeled","synchronize","ready_for_review","reopened"]'), github.event.action)
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      pull-requests: read
+      statuses: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/auto-merger
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CI_WORKFLOW_NAME: ci
+
   reviewer-assigner:
+    if: contains(fromJSON('["opened","synchronize","ready_for_review"]'), github.event.action)
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/reviewer-assigner
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+
   pr-path-labeler:
+    if: contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/pr-path-labeler
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+
   changelog-checker:
+    if: contains(fromJSON('["opened","synchronize","reopened","labeled","unlabeled"]'), github.event.action)
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/changelog-checker
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+
   license-header-checker:
+    if: contains(fromJSON('["opened","synchronize","reopened"]'), github.event.action)
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/license-header-checker
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+
   breaking-change-guard:
+    if: contains(fromJSON('["opened","edited","synchronize","reopened","labeled","unlabeled"]'), github.event.action)
+    permissions:
+      contents: read
+      issues: write
+      statuses: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/breaking-change-guard
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+
   contributor-milestones:
+    if: github.event.action == 'closed' && github.event.pull_request.merged == true
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/contributor-milestones
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}

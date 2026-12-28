@@ -1,13 +1,14 @@
 // breaking-change-guard — detects breaking changes signaled in PR titles
 // (feat!: ...) or bodies (BREAKING CHANGE: footer) and requires explicit
 // acknowledgment: a breaking-change label plus a commit status that stays
-// pending until a maintainer applies the label.
+// red until a maintainer applies the label.
 package main
 
 import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"regexp"
 	"strings"
 
 	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
@@ -31,19 +32,33 @@ type PREvent struct {
 	} `json:"repository"`
 }
 
-// isBreaking reports whether the PR declares a breaking change via
-// conventional-commit markers.
+var breakingTitle = regexp.MustCompile(`^[\w-]+(?:\([^)]+\))?!:`)
+var hidden = regexp.MustCompile(`(?s)<!--.*?-->`)
+var breakingFooter = regexp.MustCompile(`(?i)^breaking[ -]change:\s*(.+)$`)
+var negative = regexp.MustCompile(`(?i)^(?:none|no|n/?a|false|no breaking changes?)[.!]?$`)
+
+// Look for an explicit conventional-commit declaration. A template heading
+// or a sentence like "no breaking changes" is not a declaration.
 func isBreaking(title, body string) bool {
-	// feat!: or feat(scope)!: in title
-	if idx := strings.Index(title, ":"); idx > 0 {
-		prefix := title[:idx]
-		if strings.HasSuffix(prefix, "!") {
+	if breakingTitle.MatchString(title) {
+		return true
+	}
+	fence := ""
+	for _, line := range strings.Split(hidden.ReplaceAllString(body, ""), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "~~~") || strings.HasPrefix(line, "\x60\x60\x60") {
+			if fence == "" {
+				fence = line[:3]
+			} else if fence == line[:3] {
+				fence = ""
+			}
+			continue
+		}
+		if match := breakingFooter.FindStringSubmatch(line); fence == "" && match != nil && !negative.MatchString(strings.TrimSpace(match[1])) {
 			return true
 		}
 	}
-	// BREAKING CHANGE / BREAKING-CHANGE footer anywhere in body
-	up := strings.ToUpper(body)
-	return strings.Contains(up, "BREAKING CHANGE") || strings.Contains(up, "BREAKING-CHANGE")
+	return false
 }
 
 func main() {
@@ -75,7 +90,9 @@ func main() {
 			}
 		}
 
-		client.EnsureLabel(ev.Repo.FullName, "breaking-change", "f85149", "Declares a breaking change — needs migration notes")
+		if breaking && !acknowledged {
+			client.EnsureLabel(ev.Repo.FullName, "breaking-change", "f85149", "Declares a breaking change — needs migration notes")
+		}
 
 		var state, desc string
 		switch {

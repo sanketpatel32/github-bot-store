@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
@@ -60,6 +62,9 @@ func TestChecksGreen(t *testing.T) {
 			`{"state":"success","total_count":0}`, true},
 		{"neutral counts green", checkRunsPayload(1, [][2]string{{"completed", "neutral"}}),
 			`{"state":"success","total_count":0}`, true},
+		{"invalid combined status", checkRunsPayload(0, nil), `{"invalid":true}`, false},
+		{"truncated checks", checkRunsPayload(4, nil), `{"state":"success","total_count":1}`, false},
+		{"invalid runs", `{}`, `{"state":"success","total_count":1}`, false},
 		{"no checks at all", checkRunsPayload(0, nil),
 			`{"state":"pending","total_count":0}`, true},
 		{"legacy failure blocks", checkRunsPayload(0, nil),
@@ -107,5 +112,68 @@ func TestAutomergeable(t *testing.T) {
 	}
 	if mk("open", "bug").automergeable() {
 		t.Error("open without label must not be automergeable")
+	}
+}
+
+// The merge decision must be based on current metadata. Every case uses the
+// real handler and a local API. No GitHub token, network or merge is involved.
+func TestMergeRechecksLabelHeadDraftAndWorkflow(t *testing.T) {
+	const pr = `{"number":7,"state":"open","draft":false,"mergeable":true,"head":{"sha":"abc","ref":"branch","repo":{"full_name":"o/r"}},"labels":[{"name":"automerge"}]}`
+	const event = `{"action":"labeled","repository":{"full_name":"o/r"},"pull_request":{"number":7,"head":{"sha":"abc"}}}`
+	const good = `{"workflow_runs":[{"event":"pull_request","name":"ci","head_sha":"abc","status":"completed","conclusion":"success","pull_requests":[{"number":7}]}]}`
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("CI_WORKFLOW_NAME", "ci")
+	t.Setenv("NOTIFY_WEBHOOK_URL", "")
+	t.Setenv("MERGE_METHOD", "squash")
+	for _, tc := range []struct {
+		name, initial, latest, workflow string
+		dry, merge                      bool
+	}{
+		{"current approved label", pr, pr, good, false, true},
+		{"dry run", pr, pr, good, true, false},
+		{"no result for chosen workflow", pr, pr, `{"workflow_runs":[]}`, false, false},
+		{"pending run", pr, pr, strings.Replace(good, "completed", "waiting", 1), false, false},
+		{"different workflow", pr, pr, strings.Replace(good, `"ci"`, `"other"`, 1), false, false},
+		{"draft", strings.Replace(pr, "false", "true", 1), pr, good, false, false},
+		{"unknown mergeability", strings.Replace(pr, "true", "null", 1), pr, good, false, false},
+		{"head moved", pr, strings.Replace(pr, "abc", "new", 1), good, false, false},
+		{"label removed", pr, strings.Replace(pr, "automerge", "hold", 1), good, false, false},
+		{"draft after checks", pr, strings.Replace(pr, "false", "true", 1), good, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("DRY_RUN", fmt.Sprint(tc.dry))
+			var merged, reads atomic.Int32
+			client, closeServer := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method + " " + r.URL.Path {
+				case "GET /repos/o/r/pulls/7":
+					if reads.Add(1) < 3 {
+						fmt.Fprint(w, tc.initial)
+					} else {
+						fmt.Fprint(w, tc.latest)
+					}
+				case "GET /repos/o/r/actions/runs":
+					fmt.Fprint(w, tc.workflow)
+				case "GET /repos/o/r/commits/abc/check-runs":
+					fmt.Fprint(w, checkRunsPayload(1, [][2]string{{"completed", "success"}}))
+				case "GET /repos/o/r/commits/abc/status":
+					fmt.Fprint(w, `{"state":"pending","total_count":0}`)
+				case "PUT /repos/o/r/pulls/7/merge":
+					var opts map[string]string
+					if json.NewDecoder(r.Body).Decode(&opts) != nil || opts["sha"] != "abc" || opts["merge_method"] != "squash" {
+						t.Error("missing commit or method")
+					}
+					merged.Add(1)
+					fmt.Fprint(w, `{"merged":true}`)
+				default:
+					t.Errorf("unexpected %s", r.URL)
+					w.WriteHeader(404)
+				}
+			})
+			defer closeServer()
+			handler(client)("pull_request", []byte(event))
+			if (merged.Load() == 1) != tc.merge {
+				t.Fatalf("attempted %d merges, expected merge %v", merged.Load(), tc.merge)
+			}
+		})
 	}
 }

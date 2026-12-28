@@ -1,25 +1,10 @@
 # Support policy
 
-## What we support
+The current source and the most recent tagged release are the supported installation paths. Tagged binaries do not include later source changes. For the latest checks, event handling and state fixes, use the source in the [setup download](deploying-bots.md).
 
-- **Latest `main`** — always deployable, CI-gated
-- **Most recent tagged release** — binaries + checksums + SBOM
+## Builds and verification
 
-Anything older: upgrade. There's no LTS — the upgrade path is "download the
-new binary", since there's no state migration beyond small JSON state files
-that stay forward-compatible.
-
-## Supply chain posture
-
-- **Zero runtime dependencies.** Every bot compiles from Go stdlib only —
-  the SBOM (`sbom.jsonl` in each release) is therefore trivially short and
-  dependency-CVEs essentially can't exist in the binaries.
-- **Checksums:** every release ships `checksums.txt` (sha256). Verify before
-  deploying: `sha256sum -c checksums.txt --ignore-missing`.
-- **CI scanning:** govulncheck runs on every push; dependabot watches
-  workflow action versions.
-
-## Go version support
-
-Bots build with the Go version in `go.mod` (1.23+). Newer Go releases are
-adopted after they've been out for a month.
+- Bots use the Go standard library. The Go toolchain version matters for security updates. Use a patched Go release that satisfies the version in [go.mod](../go.mod), currently 1.25 or later. CI uses the Go 1.26 series.
+- The [release workflow](../.github/workflows/release.yml) creates Linux archives, checksums and signature assets. Follow [release verification](verifying-releases.md) to check the archive and signing identity.
+- CI runs formatting, vet, race tests, builds, local behavior checks, the permission matrix, the report tests and `govulncheck`. A clean scan covers the vulnerabilities known to that tool when it ran.
+- Before upgrading, keep a copy of state files and review any pending webhook deliveries. Restart the process to reload configuration. Verify a dry run and the [deployment settings](deploying-bots.md) before enabling writes.

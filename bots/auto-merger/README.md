@@ -1,24 +1,15 @@
-# auto-merger
+# Auto-merger
 
-Merges any PR labeled `automerge` as soon as its checks go green — squash-merges and moves on. (GitHub now has native auto-merge, but this works on repos/plans where it's unavailable and gives you a label-driven flow.)
+Merges an open, non-draft PR labeled `automerge` at the exact verified head SHA. Unknown mergeability, pending checks, incomplete responses and failing legacy statuses block the merge.
 
-## Setup
+## Before enabling writes
 
-```bash
-go build -o auto-merger ./bots/auto-merger
-export GITHUB_TOKEN=... WEBHOOK_SECRET=...
-./auto-merger   # listens on :8110
-```
+Require reviews and the checks you depend on in GitHub branch protection. This bot does not enforce a review count. Its merge endpoint cannot handle a required merge queue. The [setup ZIP](../../docs/index.html#setup/auto-merger) starts with `DRY_RUN=true`.
 
-Create the `automerge` label in your repo.
+Set `CI_WORKFLOW_NAME` to the exact name of your Actions PR build. The generated workflow checks a successful run even when triggered by a label or external status. It rechecks the PR immediately before a merge. A self-hosted installation without this setting accepts a commit with no checks. `MERGE_METHOD` accepts `squash` (default), `merge` or `rebase`.
 
-## Webhook
+## Self-hosting
 
-- URL: `http://your-server:8110/webhook`
-- Events: **Pull requests**, **Check runs**, **Check suites**, **Status**
-- Permissions: `pull-requests: write`, `contents: write`, `checks: read`, `statuses: read`
+Build with `go build -o auto-merger ./bots/auto-merger`. Provide the [token and webhook secret](../../docs/deploying-bots.md#self-host) and restrict `ALLOWED_REPOS`. The port defaults to 8110.
 
-## Notes
-
-- Repos with no CI count as green immediately.
-- Merge method is squash — edit `main.go` if you prefer merge commits.
+Subscribe to `pull_request`, `workflow_run`, `check_run`, `check_suite` and `status`. Grant Contents write and read access to Actions, pull requests, checks and commit statuses.

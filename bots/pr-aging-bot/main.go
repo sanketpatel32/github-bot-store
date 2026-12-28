@@ -8,21 +8,13 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
 )
 
-var ageLabels = []struct {
-	name  string
-	color string
-	days  int
-}{
-	{"aging/fresh", "3fb950", 3},
-	{"aging/week", "d29922", 7},
-	{"aging/stale", "db6d28", 14},
-	{"aging/ancient", "f85149", 30},
+var ageLabels = map[string]string{
+	"aging/fresh": "3fb950", "aging/week": "d29922", "aging/stale": "db6d28", "aging/ancient": "f85149",
 }
 
 func labelForAge(age time.Duration) string {
@@ -40,17 +32,13 @@ func labelForAge(age time.Duration) string {
 }
 
 func sweep(client *ghbot.Client, repo string) {
-	for _, l := range ageLabels {
-		client.EnsureLabel(repo, l.name, l.color, fmt.Sprintf("PR open for %d+ days", l.days))
-	}
-	client.EnsureLabel(repo, "aging/fresh", "3fb950", "PR open less than a week")
-
 	items, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open", repo))
 	if err != nil {
 		log.Printf("list pulls: %v", err)
 		return
 	}
 	now := time.Now()
+	take := ghbot.ItemBudget()
 	for _, raw := range items {
 		var pr struct {
 			Number    int       `json:"number"`
@@ -60,30 +48,33 @@ func sweep(client *ghbot.Client, repo string) {
 				Name string `json:"name"`
 			} `json:"labels"`
 		}
-		if json.Unmarshal(raw, &pr) != nil {
+		if json.Unmarshal(raw, &pr) != nil || pr.Number <= 0 || pr.CreatedAt.IsZero() {
 			continue
 		}
 		if pr.Draft && os.Getenv("SKIP_DRAFTS") != "false" {
 			continue
 		}
 		want := labelForAge(now.Sub(pr.CreatedAt))
-		var current string
+		var labels []string
 		for _, l := range pr.Labels {
-			if strings.HasPrefix(l.Name, "aging/") {
-				current = l.Name
+			if _, managed := ageLabels[l.Name]; managed {
+				labels = append(labels, l.Name)
 			}
 		}
-		if current == want {
+		if len(labels) == 1 && labels[0] == want {
 			continue
 		}
-		if current != "" {
-			client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/%s", repo, pr.Number, current), nil)
+		if !take() {
+			return
 		}
-		if err := client.AddLabels(repo, pr.Number, []string{want}); err != nil {
-			log.Printf("label PR #%d: %v", pr.Number, err)
+		added, err := client.ReplaceTier(repo, pr.Number, labels, ageLabels, want, "PR age")
+		if err != nil {
+			log.Printf("age label PR #%d: %v", pr.Number, err)
 			continue
 		}
-		log.Printf("PR #%d: %s -> %s", pr.Number, current, want)
+		if added {
+			log.Printf("PR #%d -> %s", pr.Number, want)
+		}
 	}
 }
 

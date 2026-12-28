@@ -8,14 +8,13 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
 )
-
-const marker = "<!-- flaky-test-tracker -->"
 
 type checkEvent struct {
 	Action   string `json:"action"`
@@ -40,6 +39,8 @@ type state struct {
 }
 
 type lastSeen struct {
+	RunID      int64     `json:"run_id,omitempty"`
+	Attempt    int       `json:"attempt,omitempty"`
 	SHA        string    `json:"sha"`
 	Conclusion string    `json:"conclusion"`
 	At         time.Time `json:"at"`
@@ -65,7 +66,9 @@ func (st *state) save() {
 	if err != nil {
 		return
 	}
-	os.WriteFile("flaky-state.json", data, 0o644)
+	if err := ghbot.SaveState("flaky-state.json", data); err != nil {
+		ghbot.ReportFailure("save flake history: %v", err)
+	}
 }
 
 func main() {
@@ -78,89 +81,112 @@ func main() {
 
 	threshold := 3
 	if v := os.Getenv("FLAKE_THRESHOLD"); v != "" {
-		fmt.Sscanf(v, "%d", &threshold)
+		parsed, err := strconv.Atoi(v)
+		if err != nil || parsed < 1 {
+			log.Fatal("FLAKE_THRESHOLD must be a positive integer")
+		}
+		threshold = parsed
 	}
+	ghbot.Serve(cfg, "flaky-test-tracker", handler(client, st, threshold))
+}
 
-	ghbot.Serve(cfg, "flaky-test-tracker", func(event string, payload []byte) {
-		if event != "check_run" {
-			return
-		}
+// A rerun can overtake the failure event or start without the previous cache.
+// Recover only the preceding attempt of this same PR build and commit.
+func previousAttempt(client *ghbot.Client, run *ghbot.WorkflowRun) (lastSeen, error) {
+	path := fmt.Sprintf("/repos/%s/actions/runs/%d/attempts/%d", run.Repo, run.ID, run.Attempt-1)
+	body, err := client.Do("GET", path, nil)
+	if err != nil {
+		return lastSeen{}, err
+	}
+	var prev struct {
+		ghbot.WorkflowRun
+		UpdatedAt time.Time `json:"updated_at"`
+	}
+	if json.Unmarshal(body, &prev) != nil || prev.ID != run.ID || prev.WorkflowID != run.WorkflowID ||
+		prev.Attempt != run.Attempt-1 || prev.Event != run.Event || prev.HeadSHA != run.HeadSHA ||
+		prev.Status != "completed" || prev.Conclusion == "" || prev.UpdatedAt.IsZero() {
+		return lastSeen{}, fmt.Errorf("inconsistent history for run %d attempt %d", run.ID, run.Attempt-1)
+	}
+	return lastSeen{RunID: prev.ID, Attempt: prev.Attempt, SHA: prev.HeadSHA, Conclusion: prev.Conclusion, At: prev.UpdatedAt}, nil
+}
+
+func handler(client *ghbot.Client, st *state, threshold int) ghbot.WebhookHandler {
+	return func(event string, payload []byte) {
 		var ev checkEvent
-		if err := json.Unmarshal(payload, &ev); err != nil {
-			return
-		}
-		if ev.Action != "completed" || ev.CheckRun.Conclusion == "" {
-			return
-		}
-
-		// key by repo+check+SHA: parallel PR activity must not overwrite one
-		// commit's failure with another commit's success before the rerun
-		// completes, and a shared instance must not blend repositories (#108)
-		repoKey := ev.Repo.FullName + "|" + ev.CheckRun.Name
-		key := repoKey + "|" + ev.CheckRun.HeadSHA
-		st.mu.Lock()
-		prev, seen := st.LastSeen[key]
-		isFlake := seen && prev.Conclusion == "failure" && ev.CheckRun.Conclusion == "success"
-		st.LastSeen[key] = lastSeen{
-			SHA:        ev.CheckRun.HeadSHA,
-			Conclusion: ev.CheckRun.Conclusion,
-			At:         time.Now(),
-		}
-		// bound the map: SHAs accumulate forever otherwise — drop entries
-		// older than a week; flakes on week-old runs are not actionable
-		for k, v := range st.LastSeen {
-			if time.Since(v.At) > 7*24*time.Hour {
-				delete(st.LastSeen, k)
-			}
-		}
-		if isFlake {
-			st.Flakes[repoKey]++
-		}
-		count := st.Flakes[repoKey]
-		st.save()
-		st.mu.Unlock()
-
-		if !isFlake {
-			return
-		}
-		log.Printf("flake detected: %s passed after failing on same SHA (total %d)", repoKey, count)
-
-		if count < threshold {
-			return
-		}
-		// already have an open issue for this check?
-		search, err := client.Do("GET", fmt.Sprintf(
-			"/search/issues?q=repo:%s+type:issue+state:open+in:body+flaky:%s&per_page=1",
-			ev.Repo.FullName, repoKey), nil)
-		if err == nil {
-			var result struct {
-				Items []struct{} `json:"items"`
-			}
-			if json.Unmarshal(search, &result) == nil && len(result.Items) > 0 {
+		var run *ghbot.WorkflowRun
+		var runID int64
+		var attempt int
+		switch event {
+		case "workflow_run":
+			run = client.CompletedWorkflow(payload)
+			if run == nil {
 				return
 			}
-		}
-		title := fmt.Sprintf("Flaky check: %s (%d flakes)", ev.CheckRun.Name, count)
-		body := fmt.Sprintf(`%s
-The check **%s** has flaked **%d times** — failing then passing on the *same commit* with no code changes.
-
-Latest example: %s
-
-A test that passes on retry without code changes is unreliable signal.
-Consider: quarantining it, fixing the nondeterminism, or increasing timeouts.
-
-<!-- flaky:%s -->`,
-			marker, ev.CheckRun.Name, count, ev.CheckRun.DetailsURL, repoKey)
-		_, err = client.Do("POST", fmt.Sprintf("/repos/%s/issues", ev.Repo.FullName),
-			map[string]any{"title": title, "body": body, "labels": []string{"flaky-test"}})
-		if err != nil {
-			if strings.Contains(err.Error(), "422") {
-				client.EnsureLabel(ev.Repo.FullName, "flaky-test", "d29922", "Flaky CI check")
-				client.Do("POST", fmt.Sprintf("/repos/%s/issues", ev.Repo.FullName),
-					map[string]any{"title": title, "body": body, "labels": []string{"flaky-test"}})
+			runID, attempt = run.ID, run.Attempt
+			ev.Repo.FullName = run.Repo
+			ev.CheckRun.Name = fmt.Sprintf("%s (workflow %d)", run.Name, run.WorkflowID)
+			ev.CheckRun.HeadSHA = run.HeadSHA
+			ev.CheckRun.Conclusion = run.Conclusion
+			ev.CheckRun.DetailsURL = run.URL()
+		case "check_run":
+			if json.Unmarshal(payload, &ev) != nil || ev.Action != "completed" {
+				return
 			}
+		default:
 			return
 		}
-		log.Printf("opened flaky-test issue for %s", repoKey)
-	})
+		if ev.Repo.FullName == "" || ev.CheckRun.Name == "" || ev.CheckRun.HeadSHA == "" || (ev.CheckRun.Conclusion != "failure" && ev.CheckRun.Conclusion != "success") {
+			return
+		}
+		repoKey := ev.Repo.FullName + "|" + ev.CheckRun.Name
+		key := repoKey + "|" + ev.CheckRun.HeadSHA
+		ghbot.WithResourceLock("flake:"+repoKey, func() {
+			st.mu.Lock()
+			prev, seen := st.LastSeen[key]
+			count := st.Flakes[repoKey]
+			st.mu.Unlock()
+			if runID != 0 && seen && prev.RunID == runID && prev.Attempt >= attempt {
+				return
+			}
+			if attempt > 1 && run.Conclusion == "success" && (prev.RunID != runID || prev.Attempt != attempt-1) {
+				var err error
+				prev, err = previousAttempt(client, run)
+				if err != nil {
+					ghbot.ReportFailure("read previous CI attempt: %v", err)
+					return
+				}
+				seen = true
+			}
+			isFlake := seen && prev.Conclusion == "failure" && ev.CheckRun.Conclusion == "success" && time.Since(prev.At) <= 7*24*time.Hour
+			if isFlake {
+				count++
+			}
+			if isFlake && count >= threshold {
+				name := strings.Join(strings.Fields(ev.CheckRun.Name), " ")
+				title := fmt.Sprintf("Flaky check: %s (%d flakes)", name, count)
+				marker := fmt.Sprintf("<!-- flaky:%s -->", strings.Join(strings.Fields(repoKey), " "))
+				body := fmt.Sprintf("%s\n**%s** failed and later passed on the same commit %d times.\n\nLatest example: %s", marker, name, count, ev.CheckRun.DetailsURL)
+				// Keep the preceding failure on disk until GitHub accepts the update.
+				// A retried delivery can then reconcile without counting another flake.
+				if err := client.TrackIssue(ev.Repo.FullName, "flaky-test", title, body, false); err != nil {
+					ghbot.ReportFailure("track flaky check: %v", err)
+					return
+				}
+			}
+			st.mu.Lock()
+			defer st.mu.Unlock()
+			st.LastSeen[key] = lastSeen{RunID: runID, Attempt: attempt, SHA: ev.CheckRun.HeadSHA, Conclusion: ev.CheckRun.Conclusion, At: time.Now()}
+			for k, v := range st.LastSeen {
+				if time.Since(v.At) > 7*24*time.Hour {
+					delete(st.LastSeen, k)
+				}
+			}
+			if isFlake {
+				st.Flakes[repoKey] = count
+			}
+			if os.Getenv("DRY_RUN") != "true" {
+				st.save()
+			}
+		})
+	}
 }

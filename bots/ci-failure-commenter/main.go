@@ -44,7 +44,33 @@ func main() {
 	}
 	client := ghbot.NewClient(cfg.Token)
 
-	ghbot.Serve(cfg, "ci-failure-commenter", func(event string, payload []byte) {
+	ghbot.Serve(cfg, "ci-failure-commenter", handler(client))
+}
+
+func handler(client *ghbot.Client) ghbot.WebhookHandler {
+	return func(event string, payload []byte) {
+		if event == "workflow_run" {
+			run := client.CompletedWorkflow(payload)
+			if run == nil {
+				return
+			}
+			failed := run.Conclusion != "success"
+			switch run.Conclusion {
+			case "failure", "timed_out", "action_required", "startup_failure", "success":
+			default:
+				return
+			}
+			marker := fmt.Sprintf("<!-- ci-failure-commenter:workflow:%d -->", run.WorkflowID)
+			result := "passed"
+			if failed {
+				result = strings.ReplaceAll(run.Conclusion, "_", " ")
+			}
+			body := fmt.Sprintf("%s\n**%s** — %s on the current PR head. [Run #%d, attempt %d](%s)", marker, run.Name, result, run.Number, run.Attempt, run.URL())
+			for _, number := range client.CurrentPRs(run) {
+				client.ManageComment(run.Repo, number, marker, body, failed)
+			}
+			return
+		}
 		var ev CheckEvent
 		if err := json.Unmarshal(payload, &ev); err != nil {
 			return
@@ -76,28 +102,28 @@ func main() {
 			return
 		}
 
-		// collect failing checks for this sha
-		runsBody, err := client.Do("GET",
-			fmt.Sprintf("/repos/%s/commits/%s/check-runs?per_page=50", ev.Repo.FullName, sha), nil)
+		runs, err := client.CheckRuns(ev.Repo.FullName, sha)
 		if err != nil {
 			log.Printf("check-runs: %v", err)
 			return
 		}
-		var runs struct {
-			CheckRuns []struct {
-				Name       string `json:"name"`
-				Conclusion string `json:"conclusion"`
-				HTMLURL    string `json:"html_url"`
-			} `json:"check_runs"`
-		}
-		if json.Unmarshal(runsBody, &runs) != nil {
-			return
-		}
 		var failed []string
-		for _, r := range runs.CheckRuns {
-			if r.Conclusion == "failure" || r.Conclusion == "timed_out" || r.Conclusion == "action_required" {
-				failed = append(failed, fmt.Sprintf("- ❌ [%s](%s) — %s", r.Name, r.HTMLURL, r.Conclusion))
+		pending := len(runs) == 0
+		for _, r := range runs {
+			if r.Status != "completed" {
+				pending = true
+				continue
 			}
+			switch r.Conclusion {
+			case "failure", "timed_out", "action_required", "startup_failure":
+				failed = append(failed, fmt.Sprintf("- [%s](%s) — %s", r.Name, r.URL, r.Conclusion))
+			case "success", "skipped", "neutral":
+			default:
+				pending = true
+			}
+		}
+		if len(failed) == 0 && pending {
+			return
 		}
 		for _, number := range prNumbers {
 			// never publish failure feedback for an outdated head — delayed
@@ -108,11 +134,12 @@ func main() {
 				continue
 			}
 			var prDetail struct {
-				Head struct {
+				State string `json:"state"`
+				Head  struct {
 					SHA string `json:"sha"`
 				} `json:"head"`
 			}
-			if json.Unmarshal(prBody, &prDetail) != nil || prDetail.Head.SHA != sha {
+			if json.Unmarshal(prBody, &prDetail) != nil || prDetail.Head.SHA != sha || prDetail.State != "open" {
 				log.Printf("PR #%d: event sha %.7s is not current head — skipping", number, sha)
 				continue
 			}
@@ -129,39 +156,7 @@ func main() {
 			// green resolution only edits an existing warning — posting a
 			// fresh "CI is green" comment on a PR that never had a failure
 			// would be noise on every successful push
-			upsertComment(client, ev.Repo.FullName, number, body, len(failed) > 0)
-		}
-	})
-}
-
-// upsertComment edits the bot's existing comment if present, else posts a new one.
-func upsertComment(client *ghbot.Client, repo string, number int, body string, postIfMissing bool) {
-	commentsBody, err := client.Do("GET",
-		fmt.Sprintf("/repos/%s/issues/%d/comments?per_page=100", repo, number), nil)
-	if err == nil {
-		var comments []struct {
-			ID   int64  `json:"id"`
-			Body string `json:"body"`
-		}
-		if json.Unmarshal(commentsBody, &comments) == nil {
-			for _, c := range comments {
-				if strings.Contains(c.Body, marker) {
-					if _, err := client.Do("PATCH",
-						fmt.Sprintf("/repos/%s/issues/comments/%d", repo, c.ID),
-						map[string]string{"body": body}); err == nil {
-						log.Printf("updated ci comment on #%d", number)
-						return
-					}
-				}
-			}
+			client.ManageComment(ev.Repo.FullName, number, marker, body, len(failed) > 0)
 		}
 	}
-	if !postIfMissing {
-		return
-	}
-	if err := client.Comment(repo, number, body); err != nil {
-		log.Printf("comment: %v", err)
-		return
-	}
-	log.Printf("posted ci failure comment on #%d", number)
 }

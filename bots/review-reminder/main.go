@@ -1,5 +1,5 @@
 // review-reminder — cron bot that nudges requested reviewers who haven't
-// responded within a configurable window. One reminder per reviewer per PR,
+// responded within a configurable window. One reminder per review request,
 // tracked via a managed comment marker.
 package main
 
@@ -23,27 +23,32 @@ func sweep(client *ghbot.Client, repo string, wait time.Duration) {
 		return
 	}
 	now := time.Now()
+	take := ghbot.ItemBudget()
 	for _, raw := range items {
 		var pr struct {
-			Number    int       `json:"number"`
-			CreatedAt time.Time `json:"created_at"`
-			Draft     bool      `json:"draft"`
+			Number int `json:"number"`
+			Users  []struct {
+				Login string `json:"login"`
+			} `json:"requested_reviewers"`
+			Draft bool `json:"draft"`
 		}
 		if json.Unmarshal(raw, &pr) != nil || pr.Draft {
 			continue
 		}
 
-		body, err := client.Do("GET",
-			fmt.Sprintf("/repos/%s/pulls/%d/requested_reviewers", repo, pr.Number), nil)
-		if err != nil {
-			continue
+		if pr.Users == nil {
+			data, err := client.Do("GET", fmt.Sprintf("/repos/%s/pulls/%d/requested_reviewers", repo, pr.Number), nil)
+			var rr struct {
+				Users []struct {
+					Login string `json:"login"`
+				} `json:"users"`
+			}
+			if err != nil || json.Unmarshal(data, &rr) != nil {
+				continue
+			}
+			pr.Users = rr.Users
 		}
-		var rr struct {
-			Users []struct {
-				Login string `json:"login"`
-			} `json:"users"`
-		}
-		if json.Unmarshal(body, &rr) != nil || len(rr.Users) == 0 {
+		if len(pr.Users) == 0 {
 			continue
 		}
 
@@ -68,12 +73,12 @@ func sweep(client *ghbot.Client, repo string, wait time.Duration) {
 				continue
 			}
 			// latest request wins — re-requests restart the clock
-			if t.Event == "review_requested" && t.Reviewer.Login != "" {
+			if t.Event == "review_requested" && t.Reviewer.Login != "" && t.CreatedAt.After(requestedAt[t.Reviewer.Login]) {
 				requestedAt[t.Reviewer.Login] = t.CreatedAt
 			}
 		}
 		var overdue []string
-		for _, u := range rr.Users {
+		for _, u := range pr.Users {
 			at, ok := requestedAt[u.Login]
 			if ok && now.Sub(at) >= wait {
 				overdue = append(overdue, u.Login)
@@ -93,12 +98,13 @@ func sweep(client *ghbot.Client, repo string, wait time.Duration) {
 			reminded := false
 			for _, craw := range comments {
 				var c struct {
-					Body string `json:"body"`
+					Body      string    `json:"body"`
+					CreatedAt time.Time `json:"created_at"`
 				}
 				if json.Unmarshal(craw, &c) != nil {
 					continue
 				}
-				if strings.Contains(c.Body, marker) && mentionsUser(c.Body, login) {
+				if strings.HasPrefix(c.Body, marker+"\n") && mentionsUser(c.Body, login) && (c.CreatedAt.IsZero() || !c.CreatedAt.Before(requestedAt[login])) {
 					reminded = true
 					break
 				}
@@ -109,6 +115,9 @@ func sweep(client *ghbot.Client, repo string, wait time.Duration) {
 		}
 		if len(pending) == 0 {
 			continue
+		}
+		if !take() {
+			return
 		}
 		mentions := make([]string, len(pending))
 		for i, p := range pending {

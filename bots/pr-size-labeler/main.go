@@ -20,9 +20,10 @@ type PREvent struct {
 		FullName string `json:"full_name"`
 	} `json:"repository"`
 	PR struct {
-		Additions int    `json:"additions"`
-		Deletions int    `json:"deletions"`
-		Title     string `json:"title"`
+		ChangedFiles int    `json:"changed_files"`
+		Additions    int    `json:"additions"`
+		Deletions    int    `json:"deletions"`
+		Title        string `json:"title"`
 	} `json:"pull_request"`
 }
 
@@ -112,7 +113,12 @@ func main() {
 	}
 	client := ghbot.NewClient(cfg.Token)
 
-	ghbot.Serve(cfg, "pr-size-labeler", func(event string, payload []byte) {
+	ghbot.Serve(cfg, "pr-size-labeler", handler(client, cfg.Policies))
+}
+
+func handler(client *ghbot.Client, policies ghbot.Policies) ghbot.WebhookHandler {
+	defaults := tierBounds()
+	return func(event string, payload []byte) {
 		if event != "pull_request" {
 			return
 		}
@@ -132,76 +138,50 @@ func main() {
 		changed := ev.PR.Additions + ev.PR.Deletions
 		if os.Getenv("EXCLUDE_GENERATED") != "false" {
 			patterns := generatedPatterns()
-			if files, ferr := client.GetAll(fmt.Sprintf("/repos/%s/pulls/%d/files",
-				ev.Repo.FullName, ev.Number)); ferr == nil {
-				real := 0
-				for _, raw := range files {
-					var f struct {
-						Filename  string `json:"filename"`
-						Additions int    `json:"additions"`
-						Deletions int    `json:"deletions"`
-					}
-					if json.Unmarshal(raw, &f) != nil {
-						continue
-					}
-					if !isGenerated(f.Filename, patterns) {
-						real += f.Additions + f.Deletions
-					}
+			files, err := client.PullFiles(ev.Repo.FullName, ev.Number, ev.PR.ChangedFiles)
+			if err != nil {
+				log.Printf("could not list PR files: %v", err)
+				return
+			}
+			changed = 0
+			for _, f := range files {
+				if !isGenerated(f.Filename, patterns) {
+					changed += f.Additions + f.Deletions
 				}
-				changed = real
 			}
 		}
-		label := sizeLabel(changed, tierBounds())
-
-		for name, color := range labelColors {
-			client.EnsureLabel(ev.Repo.FullName, name, color, "PR size")
+		bounds := defaults
+		if override := policies.For(ev.Repo.FullName).Size; override != nil {
+			bounds = override.Bounds
 		}
+		label := sizeLabel(changed, bounds)
 
-		// remove obsolete size/* labels only — unrelated labels are untouched,
-		// and if the tier is unchanged we skip all writes
-		body, err := client.Do("GET", fmt.Sprintf("/repos/%s/issues/%d/labels?per_page=100",
-			ev.Repo.FullName, ev.Number), nil)
+		rawLabels, err := client.GetAll(fmt.Sprintf("/repos/%s/issues/%d/labels", ev.Repo.FullName, ev.Number))
 		if err != nil {
 			log.Printf("labels fetch: %v", err)
 			return
 		}
-		var current []struct {
-			Name string `json:"name"`
-		}
-		json.Unmarshal(body, &current)
-		hasCorrect := false
-		var obsolete []string
-		for _, l := range current {
-			if !strings.HasPrefix(l.Name, "size/") {
-				continue
+		var labels []string
+		for _, raw := range rawLabels {
+			var label struct {
+				Name string `json:"name"`
 			}
-			if l.Name == label {
-				hasCorrect = true
-			} else {
-				obsolete = append(obsolete, l.Name)
-			}
-		}
-		for _, old := range obsolete {
-			client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/%s",
-				ev.Repo.FullName, ev.Number, old), nil)
-		}
-		if hasCorrect && len(obsolete) == 0 {
-			log.Printf("PR #%d: already %s, no writes", ev.Number, label)
-			return
-		}
-		if !hasCorrect {
-			if err := client.AddLabels(ev.Repo.FullName, ev.Number, []string{label}); err != nil {
-				log.Printf("label: %v", err)
+			if json.Unmarshal(raw, &label) != nil || label.Name == "" {
+				ghbot.ReportFailure("invalid PR labels")
 				return
 			}
+			labels = append(labels, label.Name)
 		}
-		log.Printf("PR #%d: +%d/-%d -> %s (removed %d obsolete)", ev.Number,
-			ev.PR.Additions, ev.PR.Deletions, label, len(obsolete))
-
-		if label == "size/XL" {
+		added, err := client.ReplaceTier(ev.Repo.FullName, ev.Number, labels, labelColors, label, "PR size")
+		if err != nil {
+			log.Printf("size label: %v", err)
+			return
+		}
+		log.Printf("PR #%d: %d lines -> %s", ev.Number, changed, label)
+		if added && label == "size/XL" {
 			client.Comment(ev.Repo.FullName, ev.Number, fmt.Sprintf(
 				"This PR changes **%d lines** — that's a lot to review well. "+
 					"Consider splitting it into smaller stacked PRs if you can.", changed))
 		}
-	})
+	}
 }

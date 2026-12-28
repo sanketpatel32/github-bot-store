@@ -5,20 +5,25 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26"
           cache: true
 
       - name: gofmt check
         run: |
-          out=$(gofmt -l bots shared)
+          out=$(gofmt -l bots shared bots-runner tools)
           if [ -n "$out" ]; then
             echo "not gofmt-clean:"; echo "$out"; exit 1
           fi
@@ -50,10 +55,10 @@ jobs:
             name=$(basename "$bot")
             port=$(grep -oP 'LoadConfig\(".*?",\s*"\K[0-9]+' "$bot/main.go" | head -1)
             [ -z "$port" ] && continue
-            GITHUB_TOKEN=dummy REPO=dummy/dummy CI_WORKFLOW=ci.yml ALLOW_UNSIGNED_WEBHOOKS=true GITHUB_ACTIONS= PORT="$port" timeout 6 "/tmp/$name" &
+            DRY_RUN=true GITHUB_API_URL=http://127.0.0.1:1 GITHUB_TOKEN=dummy REPO=dummy/dummy CI_WORKFLOW=ci.yml ALLOW_UNSIGNED_WEBHOOKS=true GITHUB_ACTIONS='' PORT="$port" timeout 6 "/tmp/$name" &
             pid=$!
             ok=""
-            for i in 1 2 3 4 5; do
+            for _ in 1 2 3 4 5; do
               sleep 0.5
               if curl -sf "http://localhost:$port/healthz" 2>/dev/null | grep -q ok; then ok=1; break; fi
             done
@@ -66,12 +71,25 @@ jobs:
     name: hermetic bot behavior tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version-file: go.mod
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26"
       # replays canned events at real bot binaries against the fake API and
       # asserts exact mutation transcripts — no network, no secrets (#145)
       - run: go run ./tools/previewtest
+      - name: Exercise composite action and installer offline
+        run: bash tools/test-action.sh
       # permission/event reference must stay complete and consistent (#146)
       - run: go run ./tools/checkmatrix
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Check report rules and generated workflows
+        run: node --test tools/site.test.cjs
+      - name: Verify generated pages and downloadable source
+        run: |
+          go run ./tools/gencatalog
+          git diff --exit-code -- README.md docs/catalog.js docs/bots docs/source.js docs/permissions.md docs/sitemap.xml

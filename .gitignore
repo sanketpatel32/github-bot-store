@@ -4,7 +4,42 @@
 *.test
 /dist/
 flaky-state.json
+digest-state.json
+stale-state.json
+.repo-triage-state/
+spool/
+*.exe
+/bin/
 
 # built bot binaries (go build outputs land in repo root)
-/auto-merger /branch-sweeper /breaking-change-guard /changelog-checker /ci-failure-commenter /contributor-milestones /conventional-pr-check /default-branch-ci-watchdog /docs-link-checker /duplicate-issue-hunter /first-touch-welcomer /flaky-test-tracker /issue-form-validator /issue-triage-reminder /keyword-issue-labeler /license-header-checker /merge-conflict-detector /pr-aging-bot /pr-path-labeler /pr-size-labeler /pr-template-checker /release-drafter /release-reminder /repo-digest /review-reminder /reviewer-assigner /stale-bot /todo-tracker
+/auto-merger
+/branch-sweeper
+/breaking-change-guard
+/changelog-checker
+/ci-failure-commenter
+/contributor-milestones
+/conventional-pr-check
+/default-branch-ci-watchdog
+/discussion-triage-bot
+/docs-link-checker
+/duplicate-issue-hunter
+/first-touch-welcomer
+/flaky-test-tracker
+/issue-form-validator
+/issue-triage-reminder
+/keyword-issue-labeler
+/license-header-checker
+/merge-conflict-detector
+/pr-aging-bot
+/pr-path-labeler
+/pr-size-labeler
+/pr-template-checker
+/project-board-sync
+/release-drafter
+/release-reminder
+/repo-digest
+/review-reminder
+/reviewer-assigner
+/stale-bot
+/todo-tracker
 .taste-skill/

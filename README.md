@@ -1,61 +1,83 @@
-# GitHub Bot Store
+# Repo Triage
 
-GitHub Bot Store is a collection of standalone Go bots for pull requests, issues, CI, and releases. Run a bot in GitHub Actions or on your own server. Each bot builds into a single executable with no third-party Go dependencies.
+**Find the next maintenance problem worth fixing in a GitHub repository.** Check a repo, open the evidence, then decide whether to fix one item, change an existing workflow or install a bot.
 
-**[Browse the Bot Store](https://sanketpatel32.github.io/github-bot-store/)** to pick a bot by job or permission and generate its setup.
+Open [Repo Triage](https://sanketpatel32.github.io/github-bot-store/) or [docs/index.html](docs/index.html) from a checkout. Enter `owner/repo` or its GitHub URL. The check is read-only. It never installs anything, runs code from the target or asks for a browser token.
 
-## Get started
+The saved example comes from this project. Four priority issues had a stale label. Six [release reminders](https://github.com/sanketpatel32/github-bot-store/issues/155) reported 37 commits, but the release comparison showed four against a threshold of ten. The optional workflow check also identified which jobs missed [Actions completions](https://github.com/sanketpatel32/github-bot-store/issues/97) and which could lose [write access on forks](https://github.com/sanketpatel32/github-bot-store/issues/98). The example is dated. Refresh it for current evidence.
 
-### Run in GitHub Actions
+## Run locally
 
-For guided setup, select **Copy AI prompt** and paste it into your coding agent with the target repository open. The prompt includes the workflow and asks the agent to validate its changes.
+Use Node.js 22 or later. There are no packages to install. In the site, choose **Run locally** for a single-file download. From this checkout, use the commands below.
 
-1. For manual setup, select **Set up manually**, then **Copy workflow**.
-2. Copy the workflow into `.github/workflows/<bot-name>.yml` in your repository. Set the values called out in the setup and keep the generated permissions.
-3. Put the workflow on the default branch. Use **Run workflow** for a scheduled bot when offered, or trigger the event the workflow listens for.
+```sh
+node tools/check-repo.mjs owner/repo
+node tools/check-repo.mjs owner/repo --gh --workflows --save before.json
+node tools/check-repo.mjs owner/repo --gh --workflows --compare before.json --save after.json
+```
 
-The [default-branch CI watchdog](bots/default-branch-ci-watchdog) is a starting point for CI monitoring. Set `CI_WORKFLOW` to the workflow that runs on default-branch pushes. It opens one issue when CI fails and closes it after a successful retry or a newer passing run.
+- Omit `owner/repo` to use the current checkout’s GitHub origin. `--gh` uses the signed-in [GitHub CLI](https://cli.github.com/) for private repositories or higher request limits.
+- The terminal prints Markdown. `--save` writes a new JSON file. Use **Import report** to inspect it in the browser. Only the theme is saved in browser storage.
+- Compare two reports for the same repository to see what is new and what is no longer visible. A change in coverage can also remove an item from the results.
+- Exit status `0` means the requested reads succeeded within the stated limits. `1` means the check failed. `2` means some reads failed and the report is partial.
+- Reports contain titles, repository and workflow names, timestamps, counts and GitHub references. Keep private reports local. Tokens, issue bodies and workflow source stay out of the exported data.
 
-### Run on your own server
+## What gets checked
 
-Use **Download and run** for a released Linux binary, **Build and run** when the catalog offers a source build, or **Docker Compose** to build a container. Source builds need Go 1.25 or later. Scheduled bots need a repository such as `REPO=owner/repo`. Webhook bots need a reachable HTTPS endpoint and a matching webhook secret.
+| Evidence | Default | Expanded with `--full` |
+| --- | --- | --- |
+| Open issues and PRs | Up to 100 least recently updated and 100 most recent | Up to 10,000 |
+| Push runs on the default branch | Latest 100 | Latest 1,000 |
+| PR builds | Latest 100 runs matched to up to 100 current PR heads | Latest 100 runs matched against up to 10,000 heads |
+| Pending individual reviews | Up to 3 complete timelines | Up to 100 timelines of up to 10 pages each |
+| Workflow files, only with `--workflows` | Up to 12, prioritizing likely bot jobs | Up to 100 |
 
-See the [deployment guide](docs/deploying-bots.md) for commands, credentials, and first-run checks. Try a bot locally with the [offline preview](docs/preview.md) before connecting it to GitHub.
+Broken builds, blocked runs and priority work at risk of closure come first. Review timing uses the latest request, including re-requests. Age labels and title conventions are optional. A human makes approval decisions. The check uses bot defaults and reports missing evidence, so a quiet result only covers the data checked.
+
+The release check compares the latest published release with the default branch. It looks for duplicate tracking markers and reminders below their recorded threshold. The workflow list helps identify existing automation by filename or name. Opt into file inspection to look for explicit Go bot commands and Bot Store action steps on the default branch. Dynamic commands, reusable workflows, external installations and arbitrary YAML layouts can escape detection.
+
+## Act on a finding
+
+1. Follow the links to the issue, PR, build or workflow line. If the repo already runs the bot, compare the current job first.
+2. Choose **Configure bot** to review the proposed permissions and settings. The setup starts in dry-run mode. Download the ZIP for the selected bot. It includes the source needed by its workflow.
+3. Review the diff and the preview log. A new workflow goes under `.github/workflows/`. An update template goes under `.github/repo-triage/examples/` so it cannot start a second job.
+
+[Try the local replays](docs/preview.md) without GitHub credentials. The [deployment guide](docs/deploying-bots.md) covers GitHub Actions, Docker Compose and local Go builds. Self-hosters can use [per-repository policies](docs/repository-policies.md) and [one signed webhook for several bots](bots-runner/README.md).
 
 ## Bots
 
 | Bot | What it does | Mode |
 | --- | --- | --- |
-| [pr-size-labeler](bots/pr-size-labeler) | When someone opens a pull request, this bot looks at how much code changed and sticks a size label on it — XS for tiny fixes, XL for monsters. Giant PRs are hard to review, so it gently nudges the author to split them. | webhook |
-| [first-touch-welcomer](bots/first-touch-welcomer) | The first time someone opens an issue or pull request in your project, this bot posts a friendly welcome comment. New contributors feel noticed instead of shouting into the void. | webhook |
-| [stale-bot](bots/stale-bot) | Hunts down issues and pull requests nobody has touched in 30 days, marks them as stale, and closes them a week later if nobody responds. Any comment resets the clock. | cron |
-| [branch-sweeper](bots/branch-sweeper) | Deletes branches that were merged months ago and are just cluttering up the branch list. It double-checks before deleting anything, and never touches protected branches. | webhook |
-| [conventional-pr-check](bots/conventional-pr-check) | Makes sure every pull request title follows the conventional format like 'fix: crash on startup' or 'feat: dark mode'. Keeps your history readable and your changelogs automatic. | webhook |
-| [reviewer-assigner](bots/reviewer-assigner) | Checks which files a pull request changes and asks the right people to review the code. | webhook |
-| [duplicate-issue-hunter](bots/duplicate-issue-hunter) | Comments on new issues with links to similar reports so maintainers can decide whether to close a duplicate. | webhook |
-| [todo-tracker](bots/todo-tracker) | Watches for new TODO and FIXME comments in the code and opens a tracking issue for each one, so they don't rot in the codebase forgotten. Closes the issue when the TODO is removed. | webhook |
-| [merge-conflict-detector](bots/merge-conflict-detector) | Warns you the moment a pull request can no longer merge cleanly because the main branch moved on. Flips the warning to resolved when you fix it. | webhook |
-| [auto-merger](bots/auto-merger) | Merges pull requests automatically once they're approved and all checks pass. No more sitting around waiting to click the green button. | webhook |
-| [repo-digest](bots/repo-digest) | Posts a weekly issue with merged pull requests, opened and closed issues, and top contributors. | cron |
-| [pr-template-checker](bots/pr-template-checker) | Checks that pull request authors actually filled in the template instead of leaving the placeholder text. Reminds them politely if they didn't. | webhook |
-| [release-drafter](bots/release-drafter) | Keeps a draft release up to date as pull requests merge, grouped by change type. When it's time to ship, your release notes are already written. | webhook |
-| [keyword-issue-labeler](bots/keyword-issue-labeler) | Reads new issues and labels them based on what they mention — 'crash' gets the bug label, 'feature request' gets enhancement. Instant triage with zero effort. | webhook |
-| [ci-failure-commenter](bots/ci-failure-commenter) | When CI fails on a pull request, this bot posts a compact comment explaining what broke, with links to the logs. Updates the same comment when it goes green again. | webhook |
-| [pr-aging-bot](bots/pr-aging-bot) | Flags pull requests that have been sitting open too long without review. Old PRs die in silence; this makes them visible. | cron |
-| [review-reminder](bots/review-reminder) | Tags requested reviewers in a comment when a pull request has been waiting too long for review. | cron |
-| [issue-triage-reminder](bots/issue-triage-reminder) | Reminds maintainers about new issues that nobody has labeled or answered. Nothing slips through the cracks. | cron |
-| [changelog-checker](bots/changelog-checker) | Reminds authors to update the changelog when their pull request changes user-facing behavior. No more forgotten entries at release time. | webhook |
-| [license-header-checker](bots/license-header-checker) | Checks that new source files carry the project's license header. Keeps you compliant without manual review. | webhook |
-| [pr-path-labeler](bots/pr-path-labeler) | Labels pull requests by which part of the codebase they touch — frontend, backend, docs — so you can filter work by area. | webhook |
-| [contributor-milestones](bots/contributor-milestones) | Celebrates contributors when they hit milestones — first PR merged, tenth, fiftieth. Small celebrations keep people coming back. | webhook |
-| [breaking-change-guard](bots/breaking-change-guard) | Flags pull requests that look like they break existing behavior, so they get extra scrutiny before merging. | webhook |
-| [release-reminder](bots/release-reminder) | Nags you when lots of unreleased work has piled up on the main branch. A gentle push to actually ship. | cron |
-| [docs-link-checker](bots/docs-link-checker) | Checks links in your documentation and README, and reports the dead ones. Nothing embarrasses like a 404 in the getting-started guide. | cron |
-| [issue-form-validator](bots/issue-form-validator) | Makes sure new issues follow your template — a bug report without steps to reproduce gets a friendly request to fill it in properly. | webhook |
-| [flaky-test-tracker](bots/flaky-test-tracker) | Notices when the same test fails intermittently across runs and files a tracking issue. Flaky tests stop being invisible. | webhook |
-| [discussion-triage-bot](bots/discussion-triage-bot) | Flags discussions that have been sitting unanswered. Questions from your community deserve replies. | cron |
-| [project-board-sync](bots/project-board-sync) | Keeps your GitHub project board in sync automatically — new issues and PRs land on the board, status follows the work. | webhook |
-| [default-branch-ci-watchdog](bots/default-branch-ci-watchdog) | Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run. | cron |
+| [pr-size-labeler](bots/pr-size-labeler) | Labels pull requests from XS to XL by changed lines. Excludes generated files by default. | webhook |
+| [first-touch-welcomer](bots/first-touch-welcomer) | Posts a welcome comment on a contributor’s first issue or pull request. | webhook |
+| [stale-bot](bots/stale-bot) | Warns about inactive work and can close it after a grace period. New setups leave work open. | cron |
+| [branch-sweeper](bots/branch-sweeper) | Deletes the source branch after a merge if its tip has not changed and no other open PR needs it. | webhook |
+| [conventional-pr-check](bots/conventional-pr-check) | Checks PR titles against conventional commit types and posts a commit status. | webhook |
+| [reviewer-assigner](bots/reviewer-assigner) | Requests reviewers from CODEOWNERS for the files a pull request changes. | webhook |
+| [duplicate-issue-hunter](bots/duplicate-issue-hunter) | Suggests up to three similar issues in a comment. Maintainers decide whether to close a report. | webhook |
+| [todo-tracker](bots/todo-tracker) | Opens issues for new TODO and FIXME comments on the default branch and closes them when removed. | webhook |
+| [merge-conflict-detector](bots/merge-conflict-detector) | Checks pull requests after a branch push and updates one warning when a conflict clears. | webhook |
+| [auto-merger](bots/auto-merger) | Merges a labeled PR at the verified commit after its checks pass. Enforce approvals through branch protection. | webhook |
+| [repo-digest](bots/repo-digest) | Summarizes merged pull requests, issue activity and top contributors in a weekly issue. | cron |
+| [pr-template-checker](bots/pr-template-checker) | Flags missing or empty PR template sections in one comment and updates it after edits. | webhook |
+| [release-drafter](bots/release-drafter) | Adds each merged pull request to a draft release, grouped by change type. | webhook |
+| [keyword-issue-labeler](bots/keyword-issue-labeler) | Labels new or edited issues by keywords in the title and body. | webhook |
+| [ci-failure-commenter](bots/ci-failure-commenter) | Links to the failed build on a PR and updates the existing comment after recovery. | webhook |
+| [pr-aging-bot](bots/pr-aging-bot) | Updates an age label as an open PR reaches 7, 14 and 30 days. | cron |
+| [review-reminder](bots/review-reminder) | Mentions an individual reviewer when the latest request has waited 24 hours without a reminder. | cron |
+| [issue-triage-reminder](bots/issue-triage-reminder) | Adds needs-triage to issues without labels, assignees or a milestone after 24 hours. | cron |
+| [changelog-checker](bots/changelog-checker) | Reports a failing status when a pull request omits the changelog and has no skip label. | webhook |
+| [license-header-checker](bots/license-header-checker) | Checks new source files for a license header and lists missing headers in a PR comment. | webhook |
+| [pr-path-labeler](bots/pr-path-labeler) | Applies existing area labels based on the directories a pull request changes. | webhook |
+| [contributor-milestones](bots/contributor-milestones) | Thanks contributors at 1, 5, 10, 25, 50 and 100 merged pull requests. | webhook |
+| [breaking-change-guard](bots/breaking-change-guard) | Reports a failing status until a declared breaking change has the breaking-change label. | webhook |
+| [release-reminder](bots/release-reminder) | Tracks the gap between the latest release and the default branch in one issue. The default threshold is 20 commits. | cron |
+| [docs-link-checker](bots/docs-link-checker) | Scans Markdown files for broken external links and lists them in a tracking issue. | cron |
+| [issue-form-validator](bots/issue-form-validator) | Flags missing or placeholder text in issue forms and clears its feedback after edits. | webhook |
+| [flaky-test-tracker](bots/flaky-test-tracker) | Tracks checks that fail and then pass on the same commit. Opens an issue after three occurrences. | webhook |
+| [discussion-triage-bot](bots/discussion-triage-bot) | Lists discussions with no replies or accepted answer after three days. | cron |
+| [project-board-sync](bots/project-board-sync) | Adds issues and pull requests to a GitHub project and updates their status on assignment or closure. | webhook |
+| [default-branch-ci-watchdog](bots/default-branch-ci-watchdog) | Opens one issue for a failing push workflow and closes it when the workflow passes again. | cron |
 
 ## Documentation
 

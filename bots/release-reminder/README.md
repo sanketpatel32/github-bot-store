@@ -1,6 +1,8 @@
 # release-reminder
 
-Opens/updates a tracking issue when unreleased commits pile up past a threshold. Closes itself when you release or drop below threshold.
+Compares the latest release tag with the repository’s default branch. At the threshold it opens one tracking issue. A changed count updates the issue. Falling below the threshold closes it.
+
+Use the [updated setup ZIP](../../docs/index.html#setup/release-reminder) for the lookup fix. The bot checks open issues labeled `release` for the exact tracking marker before creating anything. If the lookup fails, it waits for the next run. When multiple matching issues exist it updates only the newest one and pauses automatic closure. Review replies and leave one tracked thread. Run one schedule per repository.
 
 | Env | Default | Purpose |
 |---|---|---|

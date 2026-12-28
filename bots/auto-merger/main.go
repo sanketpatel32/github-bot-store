@@ -7,24 +7,35 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
-	"time"
 
 	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
 )
 
 type genericEvent struct {
-	Action string `json:"action"`
-	Repo   struct {
+	Action   string `json:"action"`
+	SHA      string `json:"sha"`
+	CheckRun struct {
+		SHA string `json:"head_sha"`
+	} `json:"check_run"`
+	CheckSuite struct {
+		SHA string `json:"head_sha"`
+	} `json:"check_suite"`
+	Repo struct {
 		FullName string `json:"full_name"`
 	} `json:"repository"`
 	PR *struct {
 		Number int `json:"number"`
+		Head   struct {
+			SHA string `json:"sha"`
+		} `json:"head"`
 	} `json:"pull_request"`
 }
 
 type prInfo struct {
 	State     string `json:"state"`
+	Draft     bool   `json:"draft"`
 	Mergeable *bool  `json:"mergeable"`
 	Head      struct {
 		SHA string `json:"sha"`
@@ -62,7 +73,7 @@ func fetchPR(client *ghbot.Client, repo string, number int) (*prInfo, error) {
 }
 
 func (p *prInfo) automergeable() bool {
-	if p.State != "open" {
+	if p.State != "open" || p.Draft {
 		return false
 	}
 	for _, l := range p.Labels {
@@ -73,99 +84,113 @@ func (p *prInfo) automergeable() bool {
 	return false
 }
 
-// checksGreen evaluates check runs (modern) plus the legacy combined status.
-// Anything still running or explicitly failing blocks the merge; success,
-// skipped and neutral conclusions pass. A sha with no checks at all counts
-// as green (repos without CI).
+// A missing page, pending job or unknown verdict blocks merging. A selected
+// workflow is also checked separately, even on a label or legacy status event.
 func checksGreen(client *ghbot.Client, repo, sha string) bool {
-	// 1. check runs — paginated: the endpoint caps at 100 per page and a sha
-	// with more runs must still have ALL of them evaluated (#106)
-	type runList struct {
-		TotalCount int `json:"total_count"`
-		CheckRuns  []struct {
-			Status     string `json:"status"`
-			Conclusion string `json:"conclusion"`
-		} `json:"check_runs"`
-	}
-	var runs runList
-	for page := 1; ; page++ {
-		runsBody, err := client.Do("GET",
-			fmt.Sprintf("/repos/%s/commits/%s/check-runs?per_page=100&page=%d", repo, sha, page), nil)
-		if err != nil {
-			log.Printf("check-runs fetch: %v", err)
-			return false
-		}
-		var chunk runList
-		if json.Unmarshal(runsBody, &chunk) != nil {
-			return false
-		}
-		runs.TotalCount = chunk.TotalCount
-		runs.CheckRuns = append(runs.CheckRuns, chunk.CheckRuns...)
-		if len(runs.CheckRuns) >= chunk.TotalCount || len(chunk.CheckRuns) == 0 {
-			break
-		}
-	}
-	if len(runs.CheckRuns) < runs.TotalCount {
-		log.Printf("warning: only saw %d of %d check runs for %.7s — refusing to merge blind",
-			len(runs.CheckRuns), runs.TotalCount, sha)
+	runs, err := client.CheckRuns(repo, sha)
+	if err != nil {
+		log.Printf("check runs: %v", err)
 		return false
 	}
-	for _, r := range runs.CheckRuns {
+	for _, r := range runs {
 		if r.Status != "completed" {
-			return false // queued or in progress
+			return false
 		}
 		switch r.Conclusion {
 		case "success", "skipped", "neutral":
 		default:
-			return false // failure, cancelled, timed_out, action_required
+			return false
 		}
 	}
-
-	// 2. legacy commit statuses (some CI still only posts these)
-	statusBody, err := client.Do("GET",
-		fmt.Sprintf("/repos/%s/commits/%s/status", repo, sha), nil)
+	body, err := client.Do("GET", fmt.Sprintf("/repos/%s/commits/%s/status", repo, sha), nil)
 	if err != nil {
 		return false
 	}
 	var status struct {
 		State      string `json:"state"`
-		TotalCount int    `json:"total_count"`
+		TotalCount *int   `json:"total_count"`
 	}
-	json.Unmarshal(statusBody, &status)
-	if status.TotalCount > 0 && status.State != "success" {
+	if json.Unmarshal(body, &status) != nil || status.TotalCount == nil || *status.TotalCount < 0 {
 		return false
 	}
-	return true
+	return *status.TotalCount == 0 || status.State == "success"
 }
 
-func tryMerge(client *ghbot.Client, repo string, number int) {
-	// re-read fresh state immediately before deciding — the event that woke
-	// us may be stale
-	pr, err := fetchPR(client, repo, number)
+// A label can arrive before the first check is posted. In Actions, require a
+// successful run of the configured workflow on this head, including for forks.
+func selectedCIPassed(client *ghbot.Client, repo, sha string, number int) bool {
+	selected := os.Getenv("CI_WORKFLOW_NAME")
+	if selected == "" {
+		return os.Getenv("GITHUB_ACTIONS") != "true"
+	}
+	path := fmt.Sprintf("/repos/%s/actions/runs?event=pull_request&head_sha=%s&per_page=100", repo, url.QueryEscape(sha))
+	data, err := client.Do("GET", path, nil)
 	if err != nil {
+		return false
+	}
+	var runs struct {
+		Runs []ghbot.WorkflowRun `json:"workflow_runs"`
+	}
+	if json.Unmarshal(data, &runs) != nil {
+		return false
+	}
+	for _, run := range runs.Runs {
+		if run.Name != selected || run.Event != "pull_request" || run.HeadSHA != sha {
+			continue
+		}
+		if run.Status != "completed" || run.Conclusion != "success" {
+			return false
+		}
+		run.Repo = repo
+		for _, n := range client.CurrentPRs(&run) {
+			if n == number {
+				return true
+			}
+		}
+		return false
+	}
+	return false
+}
+
+func tryMerge(client *ghbot.Client, repo string, number int, expectedSHA string) {
+	if expectedSHA == "" || number <= 0 {
 		return
 	}
-	if !pr.automergeable() {
+	pr, err := fetchPR(client, repo, number)
+	if err != nil || !pr.automergeable() || pr.Head.SHA != expectedSHA {
 		return
 	}
-	if pr.Mergeable != nil && !*pr.Mergeable {
-		log.Printf("PR #%d: automerge set but not mergeable (conflicts?)", number)
+	if pr.Mergeable == nil || !*pr.Mergeable {
+		log.Printf("PR #%d: waiting for mergeability", number)
 		return
 	}
-	headSHA := pr.Head.SHA
-	if !checksGreen(client, repo, headSHA) {
-		log.Printf("PR #%d: automerge set but checks not green yet", number)
+	if !selectedCIPassed(client, repo, expectedSHA, number) || !checksGreen(client, repo, expectedSHA) {
+		log.Printf("PR #%d: waiting for successful checks", number)
 		return
 	}
-	// pin the merge to the exact head we validated — if the branch moved
-	// since, GitHub rejects the merge instead of merging unreviewed commits
-	_, err = client.Do("PUT", fmt.Sprintf("/repos/%s/pulls/%d/merge", repo, number),
-		map[string]string{"merge_method": mergeMethod(), "sha": headSHA})
+	// Labels, draft state and the head may change during the check lookups.
+	pr, err = fetchPR(client, repo, number)
+	if err != nil || !pr.automergeable() || pr.Head.SHA != expectedSHA || pr.Mergeable == nil || !*pr.Mergeable {
+		return
+	}
+	if os.Getenv("DRY_RUN") == "true" {
+		log.Printf("dry-run: eligible to merge PR #%d at %.10s", number, expectedSHA)
+		return
+	}
+	data, err := client.DoOnce("PUT", fmt.Sprintf("/repos/%s/pulls/%d/merge", repo, number),
+		map[string]string{"merge_method": mergeMethod(), "sha": expectedSHA})
 	if err != nil {
 		log.Printf("merge PR #%d: %v", number, err)
 		return
 	}
-	log.Printf("merged PR #%d at %.10s", number, headSHA)
+	var result struct {
+		Merged bool `json:"merged"`
+	}
+	if json.Unmarshal(data, &result) != nil || !result.Merged {
+		ghbot.ReportFailure("GitHub did not confirm a merge for PR #%d", number)
+		return
+	}
+	log.Printf("merged PR #%d at %.10s", number, expectedSHA)
 	ghbot.Notify("auto-merger", fmt.Sprintf("merged PR #%d in %s", number, repo))
 }
 
@@ -174,38 +199,62 @@ func main() {
 	if ghbot.HandleCLIArgs("auto-merger", cfg, "webhook") {
 		return
 	}
-	client := ghbot.NewClient(cfg.Token)
+	ghbot.Serve(cfg, "auto-merger", handler(ghbot.NewClient(cfg.Token)))
+}
 
-	ghbot.Serve(cfg, "auto-merger", func(event string, payload []byte) {
+func handler(client *ghbot.Client) ghbot.WebhookHandler {
+	return func(event string, payload []byte) {
+		if event == "workflow_run" {
+			run := client.CompletedWorkflow(payload)
+			if run != nil && run.Conclusion == "success" {
+				for _, number := range client.CurrentPRs(run) {
+					tryMerge(client, run.Repo, number, run.HeadSHA)
+				}
+			}
+			return
+		}
 		var ev genericEvent
-		if err := json.Unmarshal(payload, &ev); err != nil {
+		if json.Unmarshal(payload, &ev) != nil || ev.Repo.FullName == "" {
 			return
 		}
 		repo := ev.Repo.FullName
-
+		var sha string
 		switch event {
 		case "pull_request":
-			if ev.PR == nil {
-				return
+			if ev.PR != nil && (ev.Action == "labeled" || ev.Action == "opened" || ev.Action == "synchronize" || ev.Action == "ready_for_review" || ev.Action == "reopened") {
+				tryMerge(client, repo, ev.PR.Number, ev.PR.Head.SHA)
 			}
-			if ev.Action == "labeled" || ev.Action == "opened" || ev.Action == "synchronize" {
-				time.Sleep(2 * time.Second) // let statuses post
-				tryMerge(client, repo, ev.PR.Number)
+			return
+		case "check_suite":
+			if ev.Action == "completed" {
+				sha = ev.CheckSuite.SHA
 			}
-		case "check_suite", "check_run", "status":
-			// a check completed — scan open automerge PRs
-			items, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open", repo))
-			if err != nil {
-				return
+		case "check_run":
+			if ev.Action == "completed" {
+				sha = ev.CheckRun.SHA
 			}
-			for _, raw := range items {
-				var pr struct {
-					Number int `json:"number"`
-				}
-				if json.Unmarshal(raw, &pr) == nil {
-					tryMerge(client, repo, pr.Number)
-				}
+		case "status":
+			sha = ev.SHA
+		}
+		if sha == "" {
+			return
+		}
+		// A status on another branch must never release an unrelated PR.
+		items, err := client.GetAll(fmt.Sprintf("/repos/%s/commits/%s/pulls", repo, url.PathEscape(sha)))
+		if err != nil {
+			return
+		}
+		for _, raw := range items {
+			var pr struct {
+				Number int `json:"number"`
+				Head   struct {
+					SHA string `json:"sha"`
+				} `json:"head"`
+				State string `json:"state"`
+			}
+			if json.Unmarshal(raw, &pr) == nil && pr.State == "open" && pr.Head.SHA == sha {
+				tryMerge(client, repo, pr.Number, sha)
 			}
 		}
-	})
+	}
 }

@@ -4,7 +4,7 @@ Auto-assigns reviewers to PRs based on which paths changed — a lightweight, se
 
 ## Setup
 
-Create a `reviewers.json` in the bot's working directory:
+The bot looks for CODEOWNERS on the PR’s target branch. You can use [repository-specific rules](../../docs/repository-policies.md) to override this lookup. For a repository without CODEOWNERS, create `reviewers.json` in the bot’s working directory.
 
 ```json
 {
@@ -15,7 +15,7 @@ Create a `reviewers.json` in the bot's working directory:
 }
 ```
 
-Keys are path prefixes — the **longest matching prefix** wins per file. The empty string `""` is the fallback for anything unmatched.
+Keys are path patterns. Longer patterns take precedence, and the empty pattern supplies a fallback.
 
 ```bash
 go build -o reviewer-assigner ./bots/reviewer-assigner
@@ -27,7 +27,7 @@ export GITHUB_TOKEN=... WEBHOOK_SECRET=...
 
 - URL: `http://your-server:8106/webhook`
 - Events: **Pull requests**
-- Permissions: `pull-requests: write`
+- Permissions: `pull-requests: write` and `contents: read` for CODEOWNERS.
 
 ## Notes
 

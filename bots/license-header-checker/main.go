@@ -19,7 +19,8 @@ type PREvent struct {
 	Action string `json:"action"`
 	Number int    `json:"number"`
 	PR     struct {
-		Head struct {
+		ChangedFiles int `json:"changed_files"`
+		Head         struct {
 			SHA string `json:"sha"`
 		} `json:"head"`
 	} `json:"pull_request"`
@@ -76,21 +77,17 @@ func main() {
 			return
 		}
 
-		files, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls/%d/files", ev.Repo.FullName, ev.Number))
+		files, err := client.PullFiles(ev.Repo.FullName, ev.Number, ev.PR.ChangedFiles)
 		if err != nil {
 			log.Printf("files: %v", err)
 			return
 		}
 		needle := strings.ToLower(headerNeedle())
 		var missing []string
-		for _, raw := range files {
-			var f struct {
-				Filename string `json:"filename"`
-				Status   string `json:"status"`
-				Patch    string `json:"patch"`
-			}
-			if json.Unmarshal(raw, &f) != nil {
-				continue
+		for _, f := range files {
+			if f.Status == "" {
+				ghbot.ReportFailure("cannot determine which files were added to PR #%d", ev.Number)
+				return
 			}
 			// only newly added source files need headers
 			if f.Status != "added" || !sourceExt(f.Filename) {
@@ -131,8 +128,11 @@ func main() {
 			state = "failure"
 			desc = fmt.Sprintf("%d file(s) missing license header", len(missing))
 		}
-		client.Do("POST", fmt.Sprintf("/repos/%s/statuses/%s", ev.Repo.FullName, ev.PR.Head.SHA),
-			map[string]string{"state": state, "context": "license-headers", "description": desc})
+		if _, err := client.Do("POST", fmt.Sprintf("/repos/%s/statuses/%s", ev.Repo.FullName, ev.PR.Head.SHA),
+			map[string]string{"state": state, "context": "license-headers", "description": desc}); err != nil {
+			log.Printf("license status: %v", err)
+			return
+		}
 
 		// one managed comment listing missing files
 		body := marker + "\n"
@@ -145,28 +145,7 @@ func main() {
 		} else {
 			body += "✅ All new source files have license headers."
 		}
-		upsertComment(client, ev.Repo.FullName, ev.Number, body)
+		client.ManageComment(ev.Repo.FullName, ev.Number, marker, body, len(missing) > 0)
 		log.Printf("PR #%d: %d files missing headers", ev.Number, len(missing))
 	})
-}
-
-func upsertComment(client *ghbot.Client, repo string, number int, body string) {
-	comments, err := client.GetAll(fmt.Sprintf("/repos/%s/issues/%d/comments", repo, number))
-	if err == nil {
-		for _, raw := range comments {
-			var c struct {
-				ID   int    `json:"id"`
-				Body string `json:"body"`
-			}
-			if json.Unmarshal(raw, &c) != nil {
-				continue
-			}
-			if strings.Contains(c.Body, marker) {
-				client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, c.ID),
-					map[string]string{"body": body})
-				return
-			}
-		}
-	}
-	client.Comment(repo, number, body)
 }

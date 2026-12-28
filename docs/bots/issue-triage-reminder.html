@@ -1,63 +1,46 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>issue-triage-reminder — github-bot-store</title>
-<meta name="description" content="Reminds maintainers about new issues that nobody has labeled or answered. Nothing slips through the cracks.">
-<meta property="og:title" content="issue-triage-reminder — a tiny self-hosted GitHub bot">
-<meta property="og:description" content="Reminds maintainers about new issues that nobody has labeled or answered. Nothing slips through the cracks.">
+<title>Issue triage reminders · Repo Triage</title>
+<meta name="description" content="Adds needs-triage to issues without labels, assignees or a milestone after 24 hours.">
+<meta property="og:title" content="Issue triage reminders · Repo Triage">
+<meta property="og:description" content="Adds needs-triage to issues without labels, assignees or a milestone after 24 hours.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/issue-triage-reminder.html">
-<meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#0b111b">
 <link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/issue-triage-reminder.html">
-<link rel="stylesheet" href="../site.css?v=workbench">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../site.css">
+<script src="../theme.js"></script>
 </head>
 <body>
-<nav class="site-nav" aria-label="Site navigation">
-  <div class="container">
-    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">&gt;_</span> GitHub Bot Store</a>
-    <div class="navlinks">
-      <a class="gh-btn" href="https://github.com/sanketpatel32/github-bot-store">GitHub</a>
-    </div>
+<a class="skip-link" href="#details">Skip to bot details</a>
+<header class="site-nav">
+  <nav class="container" aria-label="Main">
+    <a class="brand" href="../index.html"><img src="../mark.svg" alt="" width="30" height="30">Repo Triage</a>
+    <a class="nav-end" href="../index.html#gallery">Bot library</a>
+  </nav>
+</header>
+<main id="details" class="container detail">
+  <a href="../index.html#gallery">← All bots</a>
+  <p class="eyebrow">Issues</p>
+  <h1>Issue triage reminders</h1>
+  <p class="intro">Adds needs-triage to issues without labels, assignees or a milestone after 24 hours.</p>
+  <div class="actions">
+    <a class="btn primary" href="../index.html#setup/issue-triage-reminder">Configure bot</a>
+    <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/issue-triage-reminder">Source and README ↗</a>
   </div>
-</nav>
-<main class="container detail">
-  <a class="detail-back" href="../#gallery">← Back to bot catalog</a>
-  <header class="detail-hero">
-    <div class="badge" aria-hidden="true">🧭</div>
-    <p class="botname">issue-triage-reminder</p>
-    <h1>Nothing slips through cracks</h1>
-    <p>Reminds maintainers about new issues that nobody has labeled or answered. Nothing slips through the cracks.</p>
-    <div class="cta-row">
-      <a class="btn primary" href="../#setup/issue-triage-reminder">Set up this bot <span aria-hidden="true">↗</span></a>
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/issue-triage-reminder">Source and README</a>
-    </div>
-  </header>
   <dl>
-    <div><dt>Schedule</dt><dd>none (scheduled)</dd></div>
-    <div><dt>Permissions</dt><dd><code>issues: write</code></dd></div>
-    <div><dt>Port</dt><dd><code>8118</code></dd></div>
+    <div><dt>Schedule</dt><dd>Daily</dd></div>
+    <div><dt>Token permissions</dt><dd><code>issues: write</code></dd></div>
+    <div><dt>Self-hosted port</dt><dd><code>8118</code></dd></div>
   </dl>
-  <section class="detail-section">
-    <h2>Behavior</h2>
-    <ul><li>GRACE_HOURS configures the grace period (default 24)</li><li>Self-cleaning: label removed when a human triages</li></ul>
-  </section>
-  <section class="detail-section">
-    <h2>Self-hosting</h2>
-    <p>Linux binaries are available for amd64 and arm64 with checksums.</p>
-    <div class="cta-row">
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/releases/latest">Download binaries</a>
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">Deployment guide</a>
-    </div>
-  </section>
+  <h2>Before you enable it</h2>
+  <ul><li>Removes the label once the issue is triaged.</li></ul>
+  <h2>Self-hosting</h2>
+  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
+  <a class="btn" href="../index.html#generator?bot=issue-triage-reminder&amp;mode=binary">Set up on a server</a>
 </main>
-<footer>
-  <div class="container footer-inner">
-    <span>GitHub Bot Store · MIT licensed</span>
-    <a href="https://github.com/sanketpatel32/github-bot-store">Source on GitHub</a>
-  </div>
-</footer>
 </body>
 </html>

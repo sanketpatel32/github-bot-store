@@ -1,59 +1,81 @@
 name: bots — checks
 
+# Metadata only. Build the trusted default branch and never fetch PR code,
+# artifacts or dependencies. The read-only CI job executes the PR itself.
 on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
   check_run:
     types: [completed]
   check_suite:
     types: [completed]
   status: {}
 
-permissions:
-  checks: read
-  issues: write
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   ci-failure-commenter:
-    if: github.event_name != 'status'
+    if: github.event_name != 'status' && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request')
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - &trusted-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26"
-          cache: true
+          cache: false
       - run: go run ./bots/ci-failure-commenter
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CI_WORKFLOW_NAME: ci
 
   auto-merger:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      pull-requests: read
+      statuses: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/auto-merger
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CI_WORKFLOW_NAME: ci
+
   flaky-test-tracker:
+    if: github.event_name == 'check_run' || github.event.workflow_run.event == 'pull_request'
+    concurrency: flaky-test-history
+    permissions:
+      actions: read
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
-      # flake detection needs history across runs — without a persisted
-      # state file every job starts blind and can never correlate a failure
-      # with its later passing rerun (#122)
-      - uses: actions/cache@v4
+      - *trusted-source
+      - *go
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: flaky-state.json
-          key: flaky-state-${{ github.run_id }}
+          key: flaky-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: flaky-state-
       - run: go run ./bots/flaky-test-tracker
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CI_WORKFLOW_NAME: ci

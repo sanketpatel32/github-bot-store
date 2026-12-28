@@ -6,4 +6,4 @@ Detects conventional-commit breaking markers (`feat!:`, `BREAKING CHANGE:`) and 
 |---|---|---|
 | `PORT` | 8123 | webhook port |
 
-Events: pull_request · Permissions: statuses: write, pulls: read, issues: write
+Events: pull_request · Permissions: statuses: write, issues: write

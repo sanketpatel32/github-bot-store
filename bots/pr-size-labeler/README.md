@@ -22,9 +22,10 @@ export GITHUB_TOKEN=... WEBHOOK_SECRET=...
 
 - URL: `http://your-server:8101/webhook`
 - Events: **Pull requests**
-- Permissions: `pull-requests: write`, `issues: write` (labels live on issues)
+- Permissions: `pull-requests: write`
 
-## Notes
+## Configuration
 
-- Creates the `size/*` labels automatically on first use.
-- Labels accumulate; GitHub shows the latest — the bot doesn't remove stale size labels (a PR rarely shrinks a tier after force-push, but if that bothers you, remove labels manually).
+The bot excludes generated files by default. Set `EXCLUDE_GENERATED=false` to include them, or customize the list with `GENERATED_PATTERNS`. Four increasing bounds in `SIZE_TIER_MAX` replace the defaults. A shared service can select [repository-specific bounds](../../docs/repository-policies.md).
+
+The bot adds the new size before removing any obsolete managed size labels. It keeps unrelated labels. A PR already carrying the correct size generates no writes.
