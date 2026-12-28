@@ -35,7 +35,7 @@ done <<< "$ENV_CONFIG"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 if [[ -n "$VERSION" ]]; then
-  BOT_STORE_VERSION="$VERSION" sh "$GITHUB_ACTION_PATH/install.sh" "$BOT" "$tmp"
+  REPO_TRIAGE_VERSION="$VERSION" sh "$GITHUB_ACTION_PATH/install.sh" "$BOT" "$tmp"
 else
   (cd "$GITHUB_ACTION_PATH" && GOWORK=off go build -o "$tmp/$BOT" "./bots/$BOT")
 fi

@@ -8,8 +8,8 @@
 <meta property="og:title" content="Conventional PR titles · Repo Triage">
 <meta property="og:description" content="Checks PR titles against conventional commit types and posts a commit status.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/conventional-pr-check.html">
-<link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/conventional-pr-check.html">
+<meta property="og:url" content="https://sanketpatel32.github.io/repo-triage/bots/conventional-pr-check.html">
+<link rel="canonical" href="https://sanketpatel32.github.io/repo-triage/bots/conventional-pr-check.html">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../site.css">
 <script src="../theme.js"></script>
@@ -19,7 +19,8 @@
 <header class="site-nav">
   <nav class="container" aria-label="Main">
     <a class="brand" href="../index.html"><img src="../mark.svg" alt="" width="30" height="30">Repo Triage</a>
-    <a class="nav-end" href="../index.html#gallery">Bot library</a>
+    <div class="nav-views nav-end"><a href="../index.html#check">Check a repo</a></div>
+    <div class="nav-tools"><button id="theme" class="icon-btn" type="button" aria-label="Switch color theme"></button></div>
   </nav>
 </header>
 <main id="details" class="container detail">
@@ -28,18 +29,18 @@
   <h1>Conventional PR titles</h1>
   <p class="intro">Checks PR titles against conventional commit types and posts a commit status.</p>
   <div class="actions">
-    <a class="btn primary" href="../index.html#setup/conventional-pr-check">Configure bot</a>
-    <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/conventional-pr-check">Source and README ↗</a>
+    <a class="btn primary" href="../index.html#setup/conventional-pr-check">Set up bot</a>
+    <a class="btn" href="https://github.com/sanketpatel32/repo-triage/tree/main/bots/conventional-pr-check">Source and README ↗</a>
   </div>
+  <p>Setup starts with a dry run so you can see what the bot would change.</p>
   <dl>
-    <div><dt>Events</dt><dd>Pull requests</dd></div>
-    <div><dt>Token permissions</dt><dd><code>statuses: write, pull-requests: write</code></dd></div>
-    <div><dt>Self-hosted port</dt><dd><code>8105</code></dd></div>
+    <div><dt>When it runs</dt><dd>Pull requests</dd></div>
+    <div><dt>GitHub permissions</dt><dd><code>statuses: write, pull-requests: write</code></dd></div>
   </dl>
   <h2>Before you enable it</h2>
   <ul><li>Make it a required check in branch protection to block merges</li></ul>
   <h2>Self-hosting</h2>
-  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
+  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The default port is <code>8105</code>. The <a href="https://github.com/sanketpatel32/repo-triage/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
   <a class="btn" href="../index.html#generator?bot=conventional-pr-check&amp;mode=binary">Set up on a server</a>
 </main>
 </body>

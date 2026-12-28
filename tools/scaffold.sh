@@ -23,7 +23,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
+	"github.com/sanketpatel32/repo-triage/shared/ghbot"
 )
 
 func sweep(client *ghbot.Client, repo string) {
@@ -57,7 +57,7 @@ import (
 	"encoding/json"
 	"log"
 
-	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
+	"github.com/sanketpatel32/repo-triage/shared/ghbot"
 )
 
 func main() {

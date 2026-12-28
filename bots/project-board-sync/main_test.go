@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
+	"github.com/sanketpatel32/repo-triage/shared/ghbot"
 )
 
 // GitHub answers the wrong owner type with NOT_FOUND. The fallback to the

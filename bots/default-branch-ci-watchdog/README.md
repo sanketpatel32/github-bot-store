@@ -8,11 +8,11 @@ If an older alert links to a run that GitHub no longer retains, the bot reports 
 
 ## Run in GitHub Actions
 
-1. Open the [watchdog setup](https://sanketpatel32.github.io/github-bot-store/#setup/default-branch-ci-watchdog) and choose **GitHub Actions**.
+1. Open the [watchdog setup](https://sanketpatel32.github.io/repo-triage/#setup/default-branch-ci-watchdog) and choose **GitHub Actions**.
 2. Set `CI_WORKFLOW` to the workflow filename under `.github/workflows/`, such as `ci.yml`, or its quoted numeric ID. Choose the workflow that runs on pushes to your default branch.
 3. Use **Download setup ZIP**. Review and commit the workflow and included Go source on your default branch. The default schedule is hourly at minute 17 UTC. Open **Actions** and select **Run workflow** to check the dry-run log. See [deployment instructions](../../docs/deploying-bots.md).
 
-The generated workflow pins a reviewed revision of the public Bot Store repository. Keep the pin unless you are upgrading to another reviewed commit that contains the watchdog. The workflow fetches the source without repository credentials, builds the bot, and serializes its runs. Each sweep uses the repository token with Actions read and Issues write permissions.
+The workflow uses the bot source you commit to your default branch. Review changes to that source before deploying an update. Runs are serialized so two jobs cannot report the same failure at once.
 
 ## Run on your server
 

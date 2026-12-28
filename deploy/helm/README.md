@@ -3,7 +3,7 @@
 ```sh
 kubectl create secret generic ghbot \
   --from-literal=token=ghp_xxx --from-literal=webhook-secret=xxx
-helm install bots ./deploy/helm/github-bot-store
+helm install bots ./deploy/helm/repo-triage
 ```
 
 Edit `values.yaml` to pick bots. Images must be built and pushed first —

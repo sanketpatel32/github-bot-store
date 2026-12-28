@@ -1,6 +1,6 @@
 # Pin the action to a reviewed commit. The default build uses that commit.
 # An explicit version selects the corresponding published Linux binary.
-name: github-bot-store
+name: Repo Triage
 description: Run one Repo Triage bot for the current GitHub event
 inputs:
   bot:

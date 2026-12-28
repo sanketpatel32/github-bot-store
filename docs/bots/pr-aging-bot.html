@@ -8,8 +8,8 @@
 <meta property="og:title" content="Pull request age labels · Repo Triage">
 <meta property="og:description" content="Updates an age label as an open PR reaches 7, 14 and 30 days.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/pr-aging-bot.html">
-<link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/pr-aging-bot.html">
+<meta property="og:url" content="https://sanketpatel32.github.io/repo-triage/bots/pr-aging-bot.html">
+<link rel="canonical" href="https://sanketpatel32.github.io/repo-triage/bots/pr-aging-bot.html">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../site.css">
 <script src="../theme.js"></script>
@@ -19,7 +19,8 @@
 <header class="site-nav">
   <nav class="container" aria-label="Main">
     <a class="brand" href="../index.html"><img src="../mark.svg" alt="" width="30" height="30">Repo Triage</a>
-    <a class="nav-end" href="../index.html#gallery">Bot library</a>
+    <div class="nav-views nav-end"><a href="../index.html#check">Check a repo</a></div>
+    <div class="nav-tools"><button id="theme" class="icon-btn" type="button" aria-label="Switch color theme"></button></div>
   </nav>
 </header>
 <main id="details" class="container detail">
@@ -28,18 +29,18 @@
   <h1>Pull request age labels</h1>
   <p class="intro">Updates an age label as an open PR reaches 7, 14 and 30 days.</p>
   <div class="actions">
-    <a class="btn primary" href="../index.html#setup/pr-aging-bot">Configure bot</a>
-    <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/pr-aging-bot">Source and README ↗</a>
+    <a class="btn primary" href="../index.html#setup/pr-aging-bot">Set up bot</a>
+    <a class="btn" href="https://github.com/sanketpatel32/repo-triage/tree/main/bots/pr-aging-bot">Source and README ↗</a>
   </div>
+  <p>Setup starts with a dry run so you can see what the bot would change.</p>
   <dl>
-    <div><dt>Schedule</dt><dd>Daily</dd></div>
-    <div><dt>Token permissions</dt><dd><code>pull-requests: write</code></dd></div>
-    <div><dt>Self-hosted port</dt><dd><code>8116</code></dd></div>
+    <div><dt>When it runs</dt><dd>Daily</dd></div>
+    <div><dt>GitHub permissions</dt><dd><code>pull-requests: write</code></dd></div>
   </dl>
   <h2>Before you enable it</h2>
   <ul><li>Skips drafts by default. Changes only the four age labels the bot manages.</li><li>Preview the scope and set MAX_ITEMS_PER_RUN before labeling a large backlog.</li></ul>
   <h2>Self-hosting</h2>
-  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
+  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The default port is <code>8116</code>. The <a href="https://github.com/sanketpatel32/repo-triage/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
   <a class="btn" href="../index.html#generator?bot=pr-aging-bot&amp;mode=binary">Set up on a server</a>
 </main>
 </body>

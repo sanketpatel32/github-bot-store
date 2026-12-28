@@ -1,14 +1,16 @@
 # Repo Triage
 
-**Find the next maintenance problem worth fixing in a GitHub repository.** Check a repo, open the evidence, then decide whether to fix one item, change an existing workflow or install a bot.
+Repo Triage checks GitHub for failed builds, pull requests waiting for review and issues that might close too soon. Each finding links to the work and explains what you can fix yourself or automate with a bot.
 
-Open [Repo Triage](https://sanketpatel32.github.io/github-bot-store/) or [docs/index.html](docs/index.html) from a checkout. Enter `owner/repo` or its GitHub URL. The check is read-only. It never installs anything, runs code from the target or asks for a browser token.
+**[Check a public repo](https://sanketpatel32.github.io/repo-triage/)** · [Explore a real example](https://sanketpatel32.github.io/repo-triage/#example/protected) · [Check a private repo](#run-locally)
 
-The saved example comes from this project. Four priority issues had a stale label. Six [release reminders](https://github.com/sanketpatel32/github-bot-store/issues/155) reported 37 commits, but the release comparison showed four against a threshold of ten. The optional workflow check also identified which jobs missed [Actions completions](https://github.com/sanketpatel32/github-bot-store/issues/97) and which could lose [write access on forks](https://github.com/sanketpatel32/github-bot-store/issues/98). The example is dated. Refresh it for current evidence.
+Paste a GitHub link or `owner/repo` and choose **Check repo**. Links to issues, pull requests and builds work too. The page reads public data directly from GitHub. It needs no sign-in, runs no code from the repository and makes no changes. You can also open [docs/index.html](docs/index.html) from a checkout.
+
+The example shows this project before we fixed four problems. We found priority issues marked stale, [duplicate release reminders](https://github.com/sanketpatel32/repo-triage/issues/155), [bots missing build results](https://github.com/sanketpatel32/repo-triage/issues/97) and [bots unable to update pull requests from forks](https://github.com/sanketpatel32/repo-triage/issues/98). Choose **Check the repo today** to compare it with the current repository.
 
 ## Run locally
 
-Use Node.js 22 or later. There are no packages to install. In the site, choose **Run locally** for a single-file download. From this checkout, use the commands below.
+On the site, choose **Private repo?** to download the checker and build a command for your repository. You’ll need Node.js 22 or later and a signed-in [GitHub CLI](https://cli.github.com/) for private repositories. From a checkout, you can run the same checks with these commands.
 
 ```sh
 node tools/check-repo.mjs owner/repo
@@ -17,7 +19,7 @@ node tools/check-repo.mjs owner/repo --gh --workflows --compare before.json --sa
 ```
 
 - Omit `owner/repo` to use the current checkout’s GitHub origin. `--gh` uses the signed-in [GitHub CLI](https://cli.github.com/) for private repositories or higher request limits.
-- The terminal prints Markdown. `--save` writes a new JSON file. Use **Import report** to inspect it in the browser. Only the theme is saved in browser storage.
+- The terminal prints Markdown. `--save` writes a new JSON file. Choose **Open saved report** to inspect it in the browser. Only the theme is saved in browser storage.
 - Compare two reports for the same repository to see what is new and what is no longer visible. A change in coverage can also remove an item from the results.
 - Exit status `0` means the requested reads succeeded within the stated limits. `1` means the check failed. `2` means some reads failed and the report is partial.
 - Reports contain titles, repository and workflow names, timestamps, counts and GitHub references. Keep private reports local. Tokens, issue bodies and workflow source stay out of the exported data.
@@ -34,12 +36,12 @@ node tools/check-repo.mjs owner/repo --gh --workflows --compare before.json --sa
 
 Broken builds, blocked runs and priority work at risk of closure come first. Review timing uses the latest request, including re-requests. Age labels and title conventions are optional. A human makes approval decisions. The check uses bot defaults and reports missing evidence, so a quiet result only covers the data checked.
 
-The release check compares the latest published release with the default branch. It looks for duplicate tracking markers and reminders below their recorded threshold. The workflow list helps identify existing automation by filename or name. Opt into file inspection to look for explicit Go bot commands and Bot Store action steps on the default branch. Dynamic commands, reusable workflows, external installations and arbitrary YAML layouts can escape detection.
+The release check compares the latest published release with the default branch. It looks for duplicate reminders and reminders below their recorded threshold. Choose **Include workflow files** to check for Go bot commands and Repo Triage Action steps on the default branch. The checker can miss dynamic commands, reusable workflows, external installations and unusual YAML layouts.
 
 ## Act on a finding
 
 1. Follow the links to the issue, PR, build or workflow line. If the repo already runs the bot, compare the current job first.
-2. Choose **Configure bot** to review the proposed permissions and settings. The setup starts in dry-run mode. Download the ZIP for the selected bot. It includes the source needed by its workflow.
+2. Choose **Set up bot** for a new bot or review the suggested fix for an existing workflow. The setup starts in dry-run mode. Download the ZIP for the selected bot. It includes the source needed by its workflow.
 3. Review the diff and the preview log. A new workflow goes under `.github/workflows/`. An update template goes under `.github/repo-triage/examples/` so it cannot start a second job.
 
 [Try the local replays](docs/preview.md) without GitHub credentials. The [deployment guide](docs/deploying-bots.md) covers GitHub Actions, Docker Compose and local Go builds. Self-hosters can use [per-repository policies](docs/repository-policies.md) and [one signed webhook for several bots](bots-runner/README.md).

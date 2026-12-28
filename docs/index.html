@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Check a GitHub repository for unattended issues, aging pull requests and failing CI. See the evidence and decide what to automate.">
-<meta property="og:title" content="Repo Triage · GitHub Bot Store">
-<meta property="og:description" content="A read-only GitHub repository check with links to affected work and specific fixes.">
-<title>Repo Triage · GitHub Bot Store</title>
+<meta name="description" content="Find stuck pull requests, failed builds and issues at risk of closing. Check a public GitHub repository without signing in or changing anything.">
+<meta property="og:title" content="Repo Triage · Check a GitHub repository">
+<meta property="og:description" content="See which issues and pull requests need attention, what to fix and where a bot can help.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sanketpatel32.github.io/repo-triage/">
+<link rel="canonical" href="https://sanketpatel32.github.io/repo-triage/">
+<title>Repo Triage · Check a GitHub repository</title>
 <link rel="icon" href="mark.svg">
 <link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
 <script src="theme.js"></script>
@@ -25,10 +28,6 @@
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="m5 19 14-14M6 5h13v13"/></symbol>
   <symbol id="i-caret" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-1h7"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5 8.9 8.9 0 1 0 20.5 14Z"/></symbol>
-  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M3 12h18"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 0 1 14-4l2 2V3m0 5h-5M20 14a8.2 8.2 0 0 1-14 4l-2-2v5m0-5h5"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
@@ -45,48 +44,69 @@
   <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 3h3v4M2 12v3m20-3v3m-13-3v3m6-3v3"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 4v6q0 6-8 10-8-4-8-10V6Zm-3.5 9.5 2.5 2.5 5-5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="M9 9a3 3 0 1 1 4.5 2.6A2.5 2.5 0 0 0 12 14m0 3h.01"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
 </svg>
 <header class="site-nav">
   <nav class="container" aria-label="Main">
-    <a class="brand" href="#check"><img src="mark.svg" alt="" width="32" height="32">Repo Triage</a>
+    <a class="brand" href="#start"><img src="mark.svg" alt="" width="32" height="32">Repo Triage</a>
     <div class="nav-views">
-      <a href="#check" id="report-link" aria-current="page"><span class="wide">Repository check</span><span class="narrow">Check repo</span></a>
+      <a href="#check" id="report-link" aria-current="page">Check a repo</a>
       <a href="#gallery" id="bots-link">Bot library</a>
     </div>
     <div class="nav-tools nav-end">
-      <a href="https://github.com/sanketpatel32/github-bot-store" aria-label="GitHub source"><svg aria-hidden="true" class="icon"><use href="#i-github"/></svg> <span>GitHub</span><svg aria-hidden="true" class="icon"><use href="#i-out"/></svg></a>
-      <button id="theme" class="icon-btn" type="button" aria-label="Switch color theme"><svg aria-hidden="true" class="icon"><use href="#i-moon"/></svg></button>
+      <button type="button" class="text-btn" id="explain" aria-haspopup="dialog"><svg aria-hidden="true" class="icon"><use href="#i-help"/></svg>How it works</button>
+      <a href="https://github.com/sanketpatel32/repo-triage" aria-label="GitHub source"><svg aria-hidden="true" class="icon"><use href="#i-github"/></svg> <span>GitHub</span><svg aria-hidden="true" class="icon"><use href="#i-out"/></svg></a>
+      <button id="theme" class="icon-btn" type="button" aria-label="Switch color theme"></button>
     </div>
   </nav>
 </header>
 <main id="main" class="container">
-  <noscript><p class="notice">Enable JavaScript to check a repository in this browser, or use <code>node tools/check-repo.mjs owner/repo</code> from the <a href="https://github.com/sanketpatel32/github-bot-store">source project</a>.</p></noscript>
+  <noscript><p class="notice">Enable JavaScript to check a repository in this browser, or use <code>node tools/check-repo.mjs owner/repo</code> from the <a href="https://github.com/sanketpatel32/repo-triage">source project</a>.</p></noscript>
   <section id="check" aria-labelledby="check-title">
-    <div class="headline">
-      <h1 id="check-title" tabindex="-1">Check a repository</h1>
+    <div class="entry">
+      <div class="check-copy">
+        <h1 id="check-title" tabindex="-1">What needs attention <span>in your repo?</span></h1>
+        <p class="intro">Find stuck pull requests, failed builds and issues that might close too soon. See what to fix and where a bot can help.</p>
+      </div>
+      <img class="inspection" src="triage.svg" alt="" width="448" height="336">
+      <div class="check-controls">
+        <div class="field-head">
+          <label for="repository">Public GitHub repository</label>
+          <button class="text-btn" id="local" type="button" aria-haspopup="dialog"><svg aria-hidden="true" class="icon"><use href="#i-lock"/></svg>Private repo?</button>
+        </div>
+        <form id="scan" aria-labelledby="check-title" novalidate>
+          <div class="repo-input"><svg aria-hidden="true" class="icon"><use href="#i-github"/></svg>
+            <input type="text" id="repository" name="repository" autocomplete="off" placeholder="Paste a GitHub URL or owner/repo" required maxlength="2048" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="privacy scan-error">
+          </div>
+          <button type="submit" class="btn primary" id="scan-btn"><span>Check repo</span><svg aria-hidden="true" class="icon"><use href="#i-arrow"/></svg></button>
+        </form>
+        <p id="scan-error" role="alert" class="error"></p>
+        <div class="scan-options">
+          <p id="privacy" class="hint"><svg aria-hidden="true" class="icon"><use href="#i-shield"/></svg>Read-only. No sign-in needed.</p>
+          <label class="audit-option"><input type="checkbox" id="workflows"> Include workflow files</label>
+        </div>
+        <div id="recovery" class="actions" hidden>
+          <button id="local-retry" type="button" class="btn" aria-haspopup="dialog">Run locally</button>
+          <button id="previous-report" type="button" class="text-btn">Show previous report</button>
+        </div>
+      </div>
+    </div>
+    <p id="scan-status" class="sr-only" role="status"></p>
+    <div class="report-tools">
+      <div id="example-intro">
+        <h2 id="example-title">Explore an example</h2>
+        <p>Four problems we fixed in our own repo.</p>
+      </div>
+      <button id="start-over" class="text-btn" type="button" hidden><svg aria-hidden="true" class="icon"><use href="#i-back"/></svg>New check</button>
       <div class="actions">
-        <button class="text-btn" id="local" type="button" aria-haspopup="dialog"><svg aria-hidden="true" class="icon"><use href="#i-terminal"/></svg> Run locally</button>
-        <button class="text-btn" id="import" type="button"><svg aria-hidden="true" class="icon"><use href="#i-upload"/></svg> Import report</button>
+        <button class="text-btn" id="import" type="button"><svg aria-hidden="true" class="icon"><use href="#i-upload"/></svg>Open saved report</button>
         <input type="file" id="upload" accept=".json,application/json" aria-label="Choose a Repo Triage report" hidden>
       </div>
     </div>
-    <form id="scan" aria-labelledby="check-title">
-      <label class="repo-input"><svg aria-hidden="true" class="icon"><use href="#i-github"/></svg><span class="sr-only">Public GitHub repository</span>
-        <input type="text" id="repository" name="repository" placeholder="owner/repo or URL" required maxlength="180" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="privacy scan-error">
-      </label>
-      <button type="submit" class="btn primary" id="scan-btn"><svg aria-hidden="true" class="icon"><use href="#i-scan"/></svg> <span>Scan<span class="wide"> repo</span></span></button>
-    </form>
-    <div class="scan-options">
-      <p id="privacy" class="hint"><svg aria-hidden="true" class="icon"><use href="#i-shield"/></svg> Read-only. Checks public issues, PRs, releases and Actions activity.</p>
-      <label class="audit-option"><input type="checkbox" id="workflows"> Inspect up to 12 workflow files</label>
-    </div>
-    <p id="scan-error" role="alert" class="error"></p>
-    <p id="scan-status" class="sr-only" role="status"></p>
-    <div id="recovery" class="actions" hidden>
-      <button id="local-retry" type="button" class="btn" aria-haspopup="dialog">Use local checker</button>
-      <button id="previous-report" type="button" class="text-btn">Show previous report</button>
-    </div>
-    <section id="report" aria-label="Repository report"></section>
+    <ul id="cases" aria-labelledby="example-title"></ul>
+    <section id="report" aria-label="Repository report" hidden></section>
   </section>
 
   <section id="gallery" aria-labelledby="library-title" hidden>
@@ -94,6 +114,7 @@
       <h1 id="library-title" tabindex="-1">Bot library</h1>
       <p id="result-count" role="status"></p>
     </div>
+    <p class="intro">Pick a task to automate. Review the settings and run a preview before a bot makes any changes.</p>
     <search aria-label="Filter bots">
       <label class="repo-input"><svg aria-hidden="true" class="icon"><use href="#i-search"/></svg><span class="sr-only">Search bots</span>
         <input id="search" name="search" type="search" placeholder="Search by task or bot name" autocapitalize="none" spellcheck="false">
@@ -103,23 +124,30 @@
       <label><span class="sr-only">Workflow permission</span><select id="permfilter" name="permission"><option value="">All permissions</option></select></label>
     </search>
     <ul id="bots"></ul>
-    <div class="empty" id="no-matches" hidden><h2>No matching bots</h2><button class="btn" id="reset" type="button">Clear filters</button></div>
+    <div class="empty" id="no-matches" hidden><h2>No matching bots</h2><p>Try a shorter search or remove a filter.</p><button class="btn" id="reset" type="button">Clear filters</button></div>
   </section>
-  <noscript>Enable JavaScript to run a check or <a href="https://github.com/sanketpatel32/github-bot-store#bots">browse the bot library on GitHub</a>.</noscript>
+  <noscript>Enable JavaScript to run a check or <a href="https://github.com/sanketpatel32/repo-triage#bots">browse the bot library on GitHub</a>.</noscript>
 </main>
 
 <dialog id="local-dialog" aria-labelledby="local-title" closedby="any">
-  <form class="dialog-head" method="dialog"><h1 id="local-title">Run locally</h1><button aria-label="Close instructions" class="icon-btn"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></form>
+  <form class="dialog-head" method="dialog"><h1 id="local-title">Check a repo on your computer</h1><button aria-label="Close instructions" class="icon-btn"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></form>
   <div class="dialog-body">
-    <p>Use your GitHub CLI sign-in for private repositories or a higher request limit. The checker requires Node.js 22 or later and <code>gh</code>.</p>
+    <p>Use this for a private repository or if GitHub limits your requests. Your sign-in stays with GitHub CLI.</p>
+    <h2>1. Download the checker</h2>
+    <p>You’ll need <a href="https://nodejs.org/en/download" target="_blank" rel="noreferrer">Node.js 22 or newer</a> and <a href="https://cli.github.com/" target="_blank" rel="noreferrer">GitHub CLI</a>. Sign in with <code>gh auth login</code> if needed.</p>
     <button type="button" class="btn" id="download-checker"><svg aria-hidden="true" class="icon"><use href="#i-download"/></svg> Download checker</button>
-    <p>Run this command from the folder containing <code>check-repo.mjs</code>.<span id="replace-repo"> Replace <code>owner/repo</code> with the repository name.</span></p>
+    <h2>2. Run the command in your download folder</h2>
+    <div class="form-grid">
+      <label>GitHub repository<input id="local-repo" type="text" maxlength="2048" placeholder="owner/repo" spellcheck="false" autocapitalize="none" autocomplete="off" aria-describedby="local-error"></label>
+    </div>
+    <p class="error" role="alert" id="local-error"></p>
     <label class="audit-option"><input id="full-check" type="checkbox"> Expand coverage to 10,000 threads and 1,000 push runs</label>
     <label class="audit-option"><input id="local-workflows" type="checkbox"> Inspect workflow files on the default branch</label>
     <pre tabindex="0" role="region" aria-label="Local scan command"><code id="command"></code></pre>
     <div class="actions"><button id="copy-command" type="button" class="btn"><svg aria-hidden="true" class="icon"><use href="#i-copy"/></svg> Copy command</button><span role="status"></span></div>
-    <p>Choose <strong>Import report</strong> to open the saved JSON here. Recheck the same repository to compare findings.</p>
-    <p class="hint">The file contains repository and issue titles. Keep private reports local. This page reads them in your browser.</p>
+    <h2>3. Open the saved JSON file</h2>
+    <p>This page reads the file on your device. It can contain private issue titles, so keep it local.</p>
+    <button id="local-import" type="button" class="btn"><svg aria-hidden="true" class="icon"><use href="#i-upload"/></svg>Open saved report</button>
   </div>
 </dialog>
 <dialog id="modal" aria-labelledby="modal-title" closedby="any">
@@ -129,15 +157,24 @@
 <dialog id="about" aria-labelledby="about-title" closedby="any">
   <form class="dialog-head" method="dialog"><h1 id="about-title">How the check works</h1><button aria-label="Close check details" class="icon-btn"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></form>
   <div class="dialog-body">
-    <p>The check reads public GitHub activity in your browser. It never asks for a token or makes changes. If you enable workflow inspection, it reads up to 12 Actions files on the default branch. File and issue bodies stay out of saved reports. For private repositories, use <strong>Run locally</strong> and import the report.</p>
-    <h2>What gets checked</h2>
-    <p>Up to 100 of the least recently updated open issues and pull requests, plus the 100 most recently updated for larger queues. It compares the latest release, checks 100 recent default-branch push runs and looks for matching workflows. For open PRs it matches up to 100 recent PR runs to current commits and verifies up to three review timelines. The local checker can cover larger queues.</p>
-    <h2>How findings are selected</h2>
-    <p>Broken builds and priority work at risk of closure come first. Maintenance items follow, then optional conventions. The rules use bot defaults. A matching workflow name alone cannot confirm that a bot is active.</p>
+    <h2>Paste a link to a GitHub repository</h2>
+    <p>Repo Triage reads public activity directly from GitHub. It never installs a bot or changes your repo. For private work, choose <strong>Private repo?</strong> to run the check locally.</p>
+    <h2>Follow the links to the work</h2>
+    <p>You’ll see which issues, pull requests and builds need attention. Start with failed builds and important issues at risk of closing. Some decisions, like approving a build, need a maintainer.</p>
+    <h2>Decide what to automate</h2>
+    <p>Fix an item yourself or download a suggested bot setup. A dry run shows what a bot would change before you allow it to write to GitHub.</p>
+    <details><summary>How much does a check cover?</summary>
+      <p>We check up to 200 open issues and pull requests, split between the oldest and most recently updated. We also check the latest release, 100 recent builds on the default branch, up to 100 pull request builds and three review histories.</p>
+      <p>Choose <strong>Include workflow files</strong> to read up to 12 GitHub Actions files and check for bot setup problems. Saved reports omit file contents and issue bodies. Use the local checker to cover more activity.</p>
+    </details>
+    <h2>What can the check find?</h2>
     <div id="rules"></div>
   </div>
 </dialog>
-<footer class="container"><a href="https://github.com/sanketpatel32/github-bot-store">GitHub Bot Store <svg aria-hidden="true" class="icon"><use href="#i-out"/></svg></a><button type="button" class="text-btn" id="explain" aria-haspopup="dialog">How the check works</button></footer>
-<script type="application/json" id="example">{"version":1,"repo":"sanketpatel32/github-bot-store","branch":"main","checked":"2026-12-27T22:52:09.295Z","archived":false,"private":false,"issuesEnabled":true,"issues":15,"pulls":0,"runs":100,"release":{"tag":"v0.1.1","ahead":4},"coverage":{"total":15,"reviews":null,"workflows":8,"workflowFiles":8,"requests":14,"partial":false,"full":false},"warnings":[],"findings":[{"key":"protected","items":[{"kind":"issues","number":97,"title":"[P1] Checks workflow never runs for GitHub Actions CI completion","detail":"[P1] · stale","severity":1},{"kind":"issues","number":98,"title":"[P1] PR automation cannot write labels, comments or statuses on fork contributions","detail":"[P1] · stale","severity":1},{"kind":"issues","number":140,"title":"[P1] Finish repository-scoped bot policies with a versioned configuration file and strict validation","detail":"[P1] · stale","severity":1},{"kind":"issues","number":141,"title":"[P2] Finish the optional multi-bot gateway with one webhook and isolated per-bot configuration","detail":"[P2] · stale","severity":2}]},{"key":"reminders","items":[{"kind":"issues","number":155,"title":"Release reminder: 37 unreleased commits (6 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":154,"title":"Release reminder: 37 unreleased commits (5 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":152,"title":"Release reminder: 37 unreleased commits (3 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":151,"title":"Release reminder: 37 unreleased commits (2 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":150,"title":"Release reminder: 37 unreleased commits (2 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":149,"title":"Release reminder: 37 unreleased commits (1 days)","detail":"Recorded threshold · 10 commits","threshold":10}]},{"key":"ciEvents","items":[{"kind":"workflows","number":429928953,"title":"bots-checks.yml","line":26,"bots":["ci-failure-commenter","flaky-test-tracker","auto-merger"],"detail":"External checks only · 3 bots"}]},{"key":"forkWrites","items":[{"kind":"workflows","number":429928965,"title":"bots-pr.yml","line":27,"bots":["pr-size-labeler","pr-template-checker","conventional-pr-check","reviewer-assigner","pr-path-labeler","breaking-change-guard","changelog-checker","license-header-checker","first-touch-welcomer","contributor-milestones"],"detail":"pull_request with write permissions · 10 bots"}]}],"installations":[{"bot":"default-branch-ci-watchdog","file":"default-branch-ci-watchdog.yml","number":438124178,"active":true,"confirmed":true},{"bot":"ci-failure-commenter","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"auto-merger","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"flaky-test-tracker","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"stale-bot","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"pr-aging-bot","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"issue-triage-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"release-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"review-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"first-touch-welcomer","file":"bots-issues.yml","number":429928961,"active":true,"confirmed":true},{"bot":"pr-size-labeler","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"conventional-pr-check","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"pr-template-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"first-touch-welcomer","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"auto-merger","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"reviewer-assigner","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"pr-path-labeler","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"changelog-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"license-header-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"breaking-change-guard","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"contributor-milestones","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true}]}</script>
+<footer class="container">
+  <a href="https://github.com/sanketpatel32/repo-triage"><svg aria-hidden="true" class="icon"><use href="#i-github"/></svg>Repo Triage on GitHub</a>
+  <button class="text-btn" id="about-link" aria-haspopup="dialog">What we check</button>
+</footer>
+<script type="application/json" id="example">{"version":1,"repo":"sanketpatel32/repo-triage","branch":"main","revision":"71da438aeef1925bbfc4b0fba8b8888c5dfc9db4","checked":"2026-12-27T22:52:09.295Z","archived":false,"private":false,"issuesEnabled":true,"issues":15,"pulls":0,"runs":100,"release":{"tag":"v0.1.1","ahead":4},"coverage":{"total":15,"reviews":null,"workflows":8,"workflowFiles":8,"requests":14,"partial":false,"full":false},"warnings":[],"findings":[{"key":"protected","items":[{"kind":"issues","number":97,"title":"[P1] Checks workflow never runs for GitHub Actions CI completion","detail":"[P1] · stale","severity":1},{"kind":"issues","number":98,"title":"[P1] PR automation cannot write labels, comments or statuses on fork contributions","detail":"[P1] · stale","severity":1},{"kind":"issues","number":140,"title":"[P1] Finish repository-scoped bot policies with a versioned configuration file and strict validation","detail":"[P1] · stale","severity":1},{"kind":"issues","number":141,"title":"[P2] Finish the optional multi-bot gateway with one webhook and isolated per-bot configuration","detail":"[P2] · stale","severity":2}]},{"key":"reminders","items":[{"kind":"issues","number":155,"title":"Release reminder: 37 unreleased commits (6 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":154,"title":"Release reminder: 37 unreleased commits (5 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":152,"title":"Release reminder: 37 unreleased commits (3 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":151,"title":"Release reminder: 37 unreleased commits (2 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":150,"title":"Release reminder: 37 unreleased commits (2 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":149,"title":"Release reminder: 37 unreleased commits (1 days)","detail":"Recorded threshold · 10 commits","threshold":10}]},{"key":"ciEvents","items":[{"kind":"workflows","number":429928953,"title":"bots-checks.yml","line":26,"bots":["ci-failure-commenter","flaky-test-tracker","auto-merger"],"detail":"External checks only · 3 bots"}]},{"key":"forkWrites","items":[{"kind":"workflows","number":429928965,"title":"bots-pr.yml","line":27,"bots":["pr-size-labeler","pr-template-checker","conventional-pr-check","reviewer-assigner","pr-path-labeler","breaking-change-guard","changelog-checker","license-header-checker","first-touch-welcomer","contributor-milestones"],"detail":"pull_request with write permissions · 10 bots"}]}],"installations":[{"bot":"default-branch-ci-watchdog","file":"default-branch-ci-watchdog.yml","number":438124178,"active":true,"confirmed":true},{"bot":"ci-failure-commenter","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"auto-merger","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"flaky-test-tracker","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"stale-bot","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"pr-aging-bot","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"issue-triage-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"release-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"review-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"first-touch-welcomer","file":"bots-issues.yml","number":429928961,"active":true,"confirmed":true},{"bot":"pr-size-labeler","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"conventional-pr-check","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"pr-template-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"first-touch-welcomer","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"auto-merger","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"reviewer-assigner","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"pr-path-labeler","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"changelog-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"license-header-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"breaking-change-guard","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"contributor-milestones","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true}]}</script>
 </body>
 </html>

@@ -12,8 +12,8 @@ for tb in "$dist"/*-linux-amd64.tar.gz; do
   cat > "$dist/homebrew-${name}.rb" <<RBEOF
 class ${classname} < Formula
   desc "Tiny self-hosted GitHub automation bot — ${name}"
-  homepage "https://github.com/sanketpatel32/github-bot-store"
-  url "https://github.com/sanketpatel32/github-bot-store/releases/download/${tag}/${base}.tar.gz"
+  homepage "https://github.com/sanketpatel32/repo-triage"
+  url "https://github.com/sanketpatel32/repo-triage/releases/download/${tag}/${base}.tar.gz"
   sha256 "${sha}"
   license "MIT"
 

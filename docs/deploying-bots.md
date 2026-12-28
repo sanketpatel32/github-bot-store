@@ -4,7 +4,7 @@ Check the [evidence](../README.md#what-gets-checked) first. If a workflow alread
 
 ## GitHub Actions
 
-1. Choose **Configure bot** in a finding or **Set up** in the [library](index.html#gallery). Set the workflow name, thresholds or schedule. Keep **Dry run** selected.
+1. Choose **Set up bot** in a finding or **Set up** in the [library](https://sanketpatel32.github.io/repo-triage/#gallery). For existing jobs, review the fix and choose **Preview updated workflow**. Set the workflow name, thresholds or schedule. Keep **Dry run** selected.
 2. Open **Preview file** and inspect the permissions. Select **Download setup ZIP**. Unpack into a temporary directory and review the files before copying them to the target repository. Include the hidden `.github` folder.
 3. A new installation has `.github/workflows/<bot>.yml` and Go source under `.github/repo-triage/`. Commit both on the default branch. If the source directory already exists, review the differences before replacing anything shared with another bot. **Save YAML** or **Copy workflow** alone assumes that matching source is already present.
 4. For an existing bot, **Download update ZIP** puts the inactive example in `.github/repo-triage/examples/`. Merge settings into the existing job. Preserve unrelated permissions, schedules, exemptions, and state. For a job that already builds this repository’s own code, update the bot and shared helpers together.
@@ -14,7 +14,9 @@ The archive is generated locally from reviewed source in this checkout. It inclu
 
 ### Reusable composite action
 
-If you already use this repository as a composite action, pin `uses` to a reviewed commit. With no `version` input the action builds the bot from the same source revision. An explicit release tag uses [the Linux installer](package-managers.md). Earlier release binaries may lack newer event handlers and workflow safeguards.
+After the rename, change the repository in each `uses` step to `sanketpatel32/repo-triage` and keep the same `@` reference. [GitHub does not redirect Action calls](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository).
+
+For a new setup, pin `uses: sanketpatel32/repo-triage@<reviewed-commit-sha>` to a reviewed commit. With no `version` input the current action builds the bot from that revision. An explicit release tag uses [the Linux installer](package-managers.md). Earlier releases may lack newer event handlers and workflow safeguards.
 
 Pass `bot` and a scoped `token`. Supply one `KEY=VALUE` line per bot setting in `env_config`. Unknown keys fail the action. The bot runs from `GITHUB_WORKSPACE` so a cache step can restore `stale-state.json` or `flaky-state.json` there. Use a trusted workspace and keep the action’s credentials out of PR code.
 

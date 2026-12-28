@@ -1,4 +1,4 @@
-// Package ghbot provides the shared plumbing every bot in the store uses:
+// Package ghbot provides the shared plumbing Repo Triage bots use:
 // webhook signature verification, a tiny GitHub REST client, and a
 // one-line HTTP server bootstrap. Standard library only.
 package ghbot

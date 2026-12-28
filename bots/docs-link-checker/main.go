@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
+	"github.com/sanketpatel32/repo-triage/shared/ghbot"
 )
 
 const marker = "<!-- docs-link-checker -->"
@@ -28,12 +28,12 @@ func checkURL(client *http.Client, url string) bool {
 	if err != nil {
 		return false
 	}
-	req.Header.Set("User-Agent", "github-bot-store docs-link-checker")
+	req.Header.Set("User-Agent", "repo-triage docs-link-checker")
 	resp, err := client.Do(req)
 	if err != nil {
 		// fall back to GET — some servers reject HEAD
 		req, _ = http.NewRequest("GET", url, nil)
-		req.Header.Set("User-Agent", "github-bot-store docs-link-checker")
+		req.Header.Set("User-Agent", "repo-triage docs-link-checker")
 		resp, err = client.Do(req)
 		if err != nil {
 			return false

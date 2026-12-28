@@ -9,7 +9,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
+	"github.com/sanketpatel32/repo-triage/shared/ghbot"
 )
 
 const marker = "<!-- release-reminder -->"

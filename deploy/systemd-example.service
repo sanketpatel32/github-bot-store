@@ -1,7 +1,7 @@
 # systemd unit for any bot — copy to /etc/systemd/system/<bot>.service,
 # adjust Environment and ExecStart, then: systemctl enable --now <bot>
 [Unit]
-Description=github-bot-store bot
+Description=Repo Triage bot
 After=network-online.target
 Wants=network-online.target
 

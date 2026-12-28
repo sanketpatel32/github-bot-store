@@ -8,8 +8,8 @@
 <meta property="og:title" content="Broken documentation links · Repo Triage">
 <meta property="og:description" content="Scans Markdown files for broken external links and lists them in a tracking issue.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/docs-link-checker.html">
-<link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/docs-link-checker.html">
+<meta property="og:url" content="https://sanketpatel32.github.io/repo-triage/bots/docs-link-checker.html">
+<link rel="canonical" href="https://sanketpatel32.github.io/repo-triage/bots/docs-link-checker.html">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../site.css">
 <script src="../theme.js"></script>
@@ -19,7 +19,8 @@
 <header class="site-nav">
   <nav class="container" aria-label="Main">
     <a class="brand" href="../index.html"><img src="../mark.svg" alt="" width="30" height="30">Repo Triage</a>
-    <a class="nav-end" href="../index.html#gallery">Bot library</a>
+    <div class="nav-views nav-end"><a href="../index.html#check">Check a repo</a></div>
+    <div class="nav-tools"><button id="theme" class="icon-btn" type="button" aria-label="Switch color theme"></button></div>
   </nav>
 </header>
 <main id="details" class="container detail">
@@ -28,18 +29,18 @@
   <h1>Broken documentation links</h1>
   <p class="intro">Scans Markdown files for broken external links and lists them in a tracking issue.</p>
   <div class="actions">
-    <a class="btn primary" href="../index.html#setup/docs-link-checker">Configure bot</a>
-    <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/docs-link-checker">Source and README ↗</a>
+    <a class="btn primary" href="../index.html#setup/docs-link-checker">Set up bot</a>
+    <a class="btn" href="https://github.com/sanketpatel32/repo-triage/tree/main/bots/docs-link-checker">Source and README ↗</a>
   </div>
+  <p>Setup starts with a dry run so you can see what the bot would change.</p>
   <dl>
-    <div><dt>Schedule</dt><dd>Daily</dd></div>
-    <div><dt>Token permissions</dt><dd><code>contents: read, issues: write</code></dd></div>
-    <div><dt>Self-hosted port</dt><dd><code>8125</code></dd></div>
+    <div><dt>When it runs</dt><dd>Daily</dd></div>
+    <div><dt>GitHub permissions</dt><dd><code>contents: read, issues: write</code></dd></div>
   </dl>
   <h2>Before you enable it</h2>
   <ul><li>Set BRANCH if the branch to scan is not main.</li></ul>
   <h2>Self-hosting</h2>
-  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
+  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The default port is <code>8125</code>. The <a href="https://github.com/sanketpatel32/repo-triage/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
   <a class="btn" href="../index.html#generator?bot=docs-link-checker&amp;mode=binary">Set up on a server</a>
 </main>
 </body>

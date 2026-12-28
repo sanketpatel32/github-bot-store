@@ -20,4 +20,4 @@ export GITHUB_TOKEN=... WEBHOOK_SECRET=...
 
 - PRs without a conventional prefix land in "Other" — pair with conventional-pr-check.
 - Idempotent: re-delivered webhooks don't duplicate entries.
-- Combine with [release automation](https://github.com/sanketpatel32/github-bot-store/actions) — tag the draft and binaries build themselves.
+- Combine with [release automation](https://github.com/sanketpatel32/repo-triage/actions) — tag the draft and binaries build themselves.

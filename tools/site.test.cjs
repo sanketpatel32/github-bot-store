@@ -28,10 +28,14 @@ const mock = (items, runs) => async path => {
 };
 
 test("accepts repository names and GitHub URLs, never arbitrary paths or flags", async () => {
-  for (const input of ["demo/team", "https://github.com/demo/team/", " demo/team.git "]) {
+  for (const input of ["demo/team", "https://github.com/demo/team/", " demo/team.git ",
+    "https://github.com/demo/team/issues/13#issuecomment-20", "https://github.com/demo/team/pull/7/files",
+    "https://github.com/demo/team/actions/runs/10/job/14", "https://github.com/demo/team?tab=readme-ov-file",
+    "https://github.com/demo/team/blob/main/src/index.js#L5"]) {
     assert.equal(check.repository(input), "demo/team");
   }
-  for (const bad of ["owner", "-H/args", "demo/..", "foo/bar?q=abc", "a/b/c", "https://other.test/demo/team", "demo/../../me", "foo/bar#x", "a/%2f"]) {
+  for (const bad of ["owner", "-H/args", "demo/..", "foo/bar?q=abc", "a/b/c", "https://other.test/demo/team", "demo/../../me", "foo/bar#x", "a/%2f",
+    "https://github.com.example/demo/team/pull/2", "https://github.com/demo/../issues/3", "https://github.com/demo/team/not-a-page"]) {
     await assert.rejects(check.scan(bad, () => assert.fail("unexpected request")), /owner\/repo/);
   }
 });
@@ -136,6 +140,12 @@ test("the saved example and JSON imports only allow known findings and GitHub ta
   const saved = check.validate(JSON.parse(html.match(/id="example">(.+)<\/script>/)[1]));
   const item = saved.findings[0].items[0];
   assert.match(check.url(saved, item), /^https:\/\/github\.com\//);
+  assert.equal(saved.repo, "sanketpatel32/repo-triage");
+  assert.match(saved.revision, /^[a-f0-9]{40}$/);
+  const file = saved.findings.find(g => g.key === "ciEvents").items[0];
+  assert.equal(check.url(saved,file),`https://github.com/${saved.repo}/blob/${saved.revision}/.github/workflows/${file.title}#L${file.line}`);
+  assert.ok(check.url(saved,{kind:"compare"}).endsWith("..." + saved.revision));
+  assert.throws(() => check.validate({...saved,revision:"main/../other"}));
   assert.throws(() => check.validate({...saved,repo:"other.test/#/bad"}));
   assert.throws(() => check.validate({...saved,findings:[{key:"__proto__",items:[item]}]}));
   assert.throws(() => check.validate({...saved,findings:[{key:"triage",items:[{...item,kind:"../../"}]}]}));
@@ -315,6 +325,22 @@ test("workflow file inspection is opt-in, bounded and reports file and line with
   assert.equal(check.inspectWorkflow(yaml.replace("- run: go","- run: |\n          # go"),workflow).bots.length,0);
 });
 
+test("detects pinned Repo Triage steps with or without a display name", () => {
+  const file = {file:"test.yml", number:44, active:true};
+  const steps = [
+    "- uses: sanketpatel32/repo-triage@v0.1.1",
+    "- name: Check CI\n        uses: 'sanketpatel32/repo-triage@" + "a".repeat(40) + "' # reviewed",
+  ];
+  for (const step of steps) {
+    const source = "on: check_run\njobs:\n  test:\n    steps:\n      " + step + "\n        with:\n          bot: ci-failure-commenter";
+    const result = check.inspectWorkflow(source,file);
+    assert.equal(result.findings[0].key,"ciEvents");
+    assert.deepEqual(result.findings[0].item.bots,["ci-failure-commenter"]);
+    assert.equal(check.inspectWorkflow(source.replace("repo-triage@", "repo-triage-copy@"), file).bots.length,0);
+    assert.equal(check.inspectWorkflow(source.replace("sanketpatel32/", "other/"), file).bots.length,0);
+  }
+});
+
 test("inactive exact matches and unconfirmed workflow names are distinct",async () => {
   const report = await check.scan("demo/team",path => path.includes("/actions/workflows?") ? {
     workflows:[{id:88,name:"scheduled",path:".github/workflows/stale-bot.yml",state:"disabled_manually"}]
@@ -489,7 +515,7 @@ test("changing a threshold recalculates scope separately from the per-run cap",a
 test("the catalog, detail pages and sitemap cover exactly the same bots",()=>{
   const sitemap=readFileSync(require.resolve("../docs/sitemap.xml"),"utf8");
   const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
-  const root="https://sanketpatel32.github.io/github-bot-store/";
+  const root="https://sanketpatel32.github.io/repo-triage/";
   assert.deepEqual(urls,[root,...bots.map(bot=>root+"bots/"+bot.name+".html")]);
   assert.equal(new Set(urls).size,urls.length);
   for (const bot of bots){
