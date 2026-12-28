@@ -622,7 +622,11 @@ const Triage = (() => {
     const target = "https://github.com/" + report.repo;
     const revision = report.revision || report.branch;
     if (item.kind === "compare") return target + comparison(report.release.tag,revision);
-    if (item.kind === "workflows") return target + "/blob/" + ref(revision) + "/.github/workflows/" + ref(item.title) + "#L" + item.line;
+    if (item.kind === "workflows") {
+      const file = ref(item.title);
+      if (!item.line && !report.revision) return target + "/actions/workflows/" + file;
+      return target + "/blob/" + ref(revision) + "/.github/workflows/" + file + (item.line ? "#L" + item.line : "");
+    }
     return target + "/" + item.kind + "/" + item.number;
   }
 
@@ -713,8 +717,8 @@ const Triage = (() => {
   function markdown(report, previous) {
     const plain = text => clean(text).replace(/@/g,"@\u200b").replace(/:\/\//g,":\u200b//")
       .replace(/[\\*_\x60<>\[\]~|#]/g,"\\$&");
-    const link = item => "[" + (item.kind === "compare" ? "Compare" : item.kind === "workflows" ? "Line " + item.line : "#" + item.number) +
-      "](" + url(report,item) + ") " + plain(item.title);
+    const link = (item, source = report) => "[" + (item.kind === "compare" ? "Compare" : item.kind === "workflows" ? "Line " + item.line : "#" + item.number) +
+      "](" + url(source,item) + ") " + plain(item.title);
     const lines = [
       "# Repo Triage · " + report.repo, "", "Checked " + plain(report.checked) + " on " + plain(report.branch) + ".",
       [["issues","issue"],["pulls","pull request"],["runs","push run"]].map(([key,noun]) =>
@@ -733,8 +737,8 @@ const Triage = (() => {
     if (previous) {
       const {added,absent} = compare(previous,report);
       lines.push("", "## Changes since " + plain(previous.checked), "", added.length + " newly observed · " + absent.length + " no longer seen in the data checked.");
-      for (const [label,group] of [["New",added],["No longer seen",absent]]) {
-        for (const {key,item} of group) lines.push("- " + label + " · " + rules[key].title + " · " + link(item));
+      for (const [label,group,source] of [["New",added,report],["No longer seen",absent,previous]]) {
+        for (const {key,item} of group) lines.push("- " + label + " · " + rules[key].title + " · " + link(item,source));
       }
     }
     if (!report.findings.length) lines.push("", "No matches in the data checked.");
@@ -749,7 +753,8 @@ const Triage = (() => {
       if (rule.affected?.length) lines.push("", "Affected jobs · " + rule.affected.join(", "));
       lines.push("",rule.fix);
       for (const flow of installed(report,key)) {
-        lines.push("", (flow.confirmed ? "Existing bot reference" : "Possible matching workflow") + " · [" + plain(flow.file) + "](https://github.com/" + report.repo + "/actions/workflows/" + ref(flow.file) + ")" + (flow.active ? "" : " (inactive)"));
+        const target = url(report,{kind:"workflows",title:flow.file});
+        lines.push("", (flow.confirmed ? "Existing bot reference" : "Possible matching workflow") + " · [" + plain(flow.file) + "](" + target + ")" + (flow.active ? "" : " (inactive)"));
       }
       if (!rule.manual) lines.push("", "Review [" + rule.bot + "](https://github.com/sanketpatel32/repo-triage/tree/main/bots/" + rule.bot + ").");
     }
