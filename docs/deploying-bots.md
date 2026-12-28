@@ -2,9 +2,19 @@
 
 Check the [evidence](../README.md#what-gets-checked) first. If a workflow already handles the job, review its trigger, schedule and permissions before adding another one. The report never changes GitHub.
 
+## Try selected items
+
+1. In a report, choose **Preview changes** for stale cleanup, issue triage, review reminders or PR age labels. Pick a delay when offered. The preview uses only the items in that finding. A longer delay removes selections that no longer qualify. Review reminders skip PRs with failed or blocked builds recorded in the report. Check those links again if the build status has changed.
+2. Pick up to ten items. **Save plan** exports their titles and links as a Markdown checklist. Keep private plans local. **Download trial ZIP** includes the repo name, item numbers, settings and bot source. It omits the report and item titles.
+3. Review and commit the included `.github/workflows/trial-<bot>.yml` and `.github/repo-triage/trials/<bot>/` together on the default branch. A new trial of the same bot replaces the previous selection in those files. Existing scheduled workflows and caches use separate paths.
+4. In **Actions**, select the trial and choose **Run workflow** on the default branch. Leave **Apply changes** unchecked. The read-only job posts a summary with a link and proposed action for each selected item, including any it skipped. If the list looks right, start another run with **Apply changes** checked. Only the second job can write, after a successful preview. Both jobs in that run use the same source commit.
+5. Review the results on GitHub. The trial has no schedule. Remove its workflow and source folder when you’re done.
+
+The workflow passes `TRIAL_ITEMS` in the form `owner/repo#17,42`. The bundled bot fetches those numbers directly and checks whether the items are still open and eligible. An invalid selection or repository mismatch fails the job. A trial may create a missing repository label. Cleanup trials never close issues or reuse scheduled timers. Reviewers and age labels can change between the saved check and a run. The build filter applies when choosing PRs in the report, so recheck CI before sending reminders.
+
 ## GitHub Actions
 
-1. Choose **Set up bot** in a finding or **Set up** in the [library](https://sanketpatel32.github.io/repo-triage/#gallery). For existing jobs, review the fix and choose **Preview updated workflow**. Set the workflow name, thresholds or schedule. Keep **Dry run** selected.
+1. Choose **Full setup** or **Set up bot** in a finding, or **Set up** in the [library](https://sanketpatel32.github.io/repo-triage/#gallery). For existing jobs, review the fix and choose **Preview updated workflow**. Set the workflow name, thresholds or schedule. Keep **Dry run** selected.
 2. Open **Preview file** and inspect the permissions. Select **Download setup ZIP**. Unpack into a temporary directory and review the files before copying them to the target repository. Include the hidden `.github` folder.
 3. A new installation has `.github/workflows/<bot>.yml` and Go source under `.github/repo-triage/`. Commit both on the default branch. If the source directory already exists, review the differences before replacing anything shared with another bot. **Save YAML** or **Copy workflow** alone assumes that matching source is already present.
 4. For an existing bot, **Download update ZIP** puts the inactive example in `.github/repo-triage/examples/`. Merge settings into the existing job. Preserve unrelated permissions, schedules, exemptions, and state. For a job that already builds this repository’s own code, update the bot and shared helpers together.

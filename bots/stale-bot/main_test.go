@@ -75,6 +75,35 @@ func TestPriorityAndUnmarkedItemsNeverClose(t *testing.T) {
 	}
 }
 
+func TestTrialLeavesExistingTimersAndNewAssignmentsAlone(t *testing.T) {
+	t.Setenv("GITHUB_REPOSITORY", "example/demo")
+	t.Setenv("TRIAL_ITEMS", "example/demo#7,8")
+	t.Setenv("DRY_RUN", "false")
+	t.Setenv("EXEMPT_ASSIGNED", "true")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /repos/example/demo/issues/7":
+			fmt.Fprint(w, `{"number":7,"state":"open","labels":[{"name":"stale"}],"updated_at":"2020-01-01T00:00:00Z"}`)
+		case "GET /repos/example/demo/issues/8":
+			fmt.Fprint(w, `{"number":8,"state":"open","assignees":[{}],"updated_at":"2020-01-01T00:00:00Z"}`)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	t.Setenv("GITHUB_API_URL", server.URL)
+	st := loadState(filepath.Join(t.TempDir(), "state.json"), "example/demo")
+	st.Marked[st.key(7)] = time.Now().Add(-8 * 24 * time.Hour)
+	st.Marked[st.key(99)] = time.Now()
+	for _, closeDays := range []int{0, 7} {
+		sweep(ghbot.NewClient("fixture"), "example/demo", st, 30, closeDays, loadOptions())
+		if len(st.Marked) != 2 || len(st.WarningOnly) != 0 {
+			t.Fatal("trial modified scheduled timers")
+		}
+	}
+}
+
 func TestWarnOnlyAndReenableGiveFullGracePeriod(t *testing.T) {
 	t.Setenv("MAX_ITEMS_PER_RUN", "1")
 	t.Setenv("DRY_RUN", "false")

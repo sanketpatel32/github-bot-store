@@ -16,11 +16,12 @@ import (
 func sweep(client *ghbot.Client, repo string, graceHours int) {
 	prepared := false
 	take := ghbot.ItemBudget()
-	items, err := client.GetAll(fmt.Sprintf("/repos/%s/issues?state=open", repo))
+	items, trial, err := client.SweepItems(repo, "issues")
 	if err != nil {
-		log.Printf("list issues: %v", err)
+		ghbot.ReportFailure("list issues: %v", err)
 		return
 	}
+	defer trial.Finish()
 	now := time.Now()
 	for _, raw := range items {
 		var issue struct {
@@ -51,7 +52,7 @@ func sweep(client *ghbot.Client, repo string, graceHours int) {
 		triaged := hasLabel || len(issue.Assignees) > 0 || issue.Milestone != nil
 		if triaged {
 			// clean up stale marker if someone triaged manually
-			if alreadyMarked {
+			if alreadyMarked && trial == nil {
 				if !take() {
 					return
 				}
@@ -77,6 +78,7 @@ func sweep(client *ghbot.Client, repo string, graceHours int) {
 			log.Printf("label #%d: %v", issue.Number, err)
 			continue
 		}
+		trial.Record(issue.Number, "Label · needs-triage")
 		log.Printf("issue #%d: marked needs-triage (untriaged for %d+ hours)", issue.Number, graceHours)
 	}
 

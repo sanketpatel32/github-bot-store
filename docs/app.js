@@ -59,7 +59,7 @@ $("cases").innerHTML = example.findings.map(group => {
 function reportView(open) {
   $("check").classList.toggle("has-report",open);
   $("report").hidden = !open;
-  $("cases").hidden = $("example-intro").hidden = open;
+  $("examples").hidden = $("example-intro").hidden = open;
   $("start-over").hidden = !open;
   $("report-link").textContent = open ? "Report" : "Check a repo";
 }
@@ -122,7 +122,7 @@ function renderReport(data, label, compare = true, selected = 0) {
   const showGroups = findings.some(g => Triage.rules[g.key].priority !== "Review");
   const filename = repo.replace("/", "-") + "-report-" + new Date(checked).toISOString().slice(0,10);
   reportView(true);
-  if (report !== example && location.hash.startsWith("#example/")) history.replaceState(null,"","#check");
+  if (report !== example && (location.hash.startsWith("#example/") || location.hash === "#example-intro")) history.replaceState(null,"","#check");
   $("recovery").hidden = true;
   $("report").innerHTML = `
     <div class="report-head">
@@ -206,6 +206,7 @@ function showFinding(index, move) {
     (pulls.size && items.every(i => i.pull) ? " on " + pulls.size + (pulls.size === 1 ? " PR" : " PRs") : "");
   const action = rule.affected?.length > 1 ? "Review " + rule.affected.length + " bot jobs" :
     rule.existing ? "See the fix" : existing ? "Review setup" : "Set up bot";
+  const canTry = !disabled && ["idle","reviews","aging","triage"].includes(key);
   panel.innerHTML = `
     <div class="finding-nav">
       <button type="button" class="text-btn" id="back-to-list">${icon("back")} All findings</button>
@@ -218,7 +219,8 @@ function showFinding(index, move) {
       <div class="fix-head">${icon(rule.manual ? "shield" : "bot")}<h4>${rule.manual ? "What to review" : rule.affected?.length > 1 ? "What to change" : esc(bot.title)}</h4></div>
       <p>${rule.fix}</p>
       ${linked ? `<div class="installed">${linked}</div>` : ""}
-      ${rule.manual ? "" : disabled ? '<p>Setup is unavailable for this repository.</p>' : `<button type="button" class="text-btn configure" aria-haspopup="dialog">${action} ${icon("arrow")}</button>`}
+      ${canTry ? `<button type="button" class="text-btn" id="try-bot" aria-haspopup="dialog">Preview changes ${icon("arrow")}</button>` : ""}
+      ${rule.manual ? "" : disabled ? '<p>Setup is unavailable for this repository.</p>' : `<button type="button" class="text-btn configure" aria-haspopup="dialog">${canTry ? "Full setup" : action} ${canTry ? "" : icon("arrow")}</button>`}
     </section>
     <div class="affected"><h4>${result}</h4>
       ${items.length > 10 ? `<label class="reference-filter">${icon("search")}<span class="sr-only">Search affected items</span><input type="search" id="reference-query" placeholder="Filter by title or number" autocomplete="off" spellcheck="false"></label>` : ""}
@@ -262,6 +264,12 @@ function showFinding(index, move) {
   };
   $("more").onclick = showMore;
   showMore();
+  if (canTry) $("try-bot").onclick = () => {
+    $("trial-title").textContent = bot.title;
+    renderTrial($("trial-body"),report,key);
+    $("trial-dialog").showModal();
+    $("trial-dialog").scrollTop = 0;
+  };
   const configure = panel.querySelector(".configure");
   if (configure) configure.onclick = () => {
     if (rule.existing) return showAdjustment(group);
@@ -391,7 +399,7 @@ $("scan").onsubmit = async event => {
   $("scan-btn").textContent = "Cancel";
   $("scan").classList.add("running");
   $("start-over").disabled = true;
-  $("cases").hidden = $("example-intro").hidden = true;
+  $("examples").hidden = $("example-intro").hidden = true;
   repoField.readOnly = $("local").disabled = $("import").disabled = $("workflows").disabled = true;
   $("report").hidden = $("recovery").hidden = true;
   $("report").setAttribute("aria-busy","true");
@@ -431,7 +439,7 @@ $("scan").onsubmit = async event => {
     controller = null;
     $("scan").classList.remove("running");
     $("start-over").disabled = false;
-    $("cases").hidden = $("example-intro").hidden = !$("start-over").hidden;
+    $("examples").hidden = $("example-intro").hidden = !$("start-over").hidden;
     repoField.readOnly = $("local").disabled = $("import").disabled = $("workflows").disabled = false;
     $("scan-btn").innerHTML = scanLabel;
     $("privacy").innerHTML = privacyHint;
@@ -528,6 +536,20 @@ $("upload").onchange = async event => {
 reportView(false);
 
 const bots = BOTS.slice().sort((a, b) => a.title.localeCompare(b.title));
+$("trial-dialog").onclose = () => {
+  $("trial-body").replaceChildren();
+  $("trial-review").onclick = null;
+};
+// Six public examples spanning several delays from the 27 Dec 2026 CLI check.
+const sampleItems = [
+  [8867, "Allow searching discussions",12751],
+  [11157, "Ability to view specific job's step logs",5586],
+  [8887, "Add a `--dry-run` flag to `gh release create`",4100],
+  [9276, "Support parsing release notes from changelog files",2755],
+  [13923, "`gh repo sync` does not update submodules in local repo",1819],
+  [3484, "Log Streaming For `gh run watch`",1092],
+].map(([number,title,hours])=>({kind:"issues",number,title,hours}));
+renderTrial($("sample"),{repo:"cli/cli",checked:"2026-12-27T22:52:31.145Z",findings:[{key:"idle",items:sampleItems}]},"idle",true);
 const filters = [$("search"), $("category"), $("trigger"), $("permfilter")];
 const access = bot => Object.entries(bot.actions_perms).map(([k,v]) => k + ": " + v);
 for (const category of new Set(bots.map(b => b.category))) $("category").add(new Option(category, category));
@@ -583,7 +605,11 @@ function route(event) {
   document.title = library ? "Bot library · Repo Triage" : "Repo Triage · Check a GitHub repository";
   const exampleKey = path.startsWith("#example/") ? path.slice(9) : "";
   const selected = example.findings.findIndex(g=>g.key===exampleKey);
-  if (selected >= 0 && !controller) {
+  if (path === "#example-intro" && !controller) {
+    if (!$("start-over").hidden) startOver();
+    $("example-intro").scrollIntoView();
+    $("sample").querySelector("input:checked").focus({preventScroll:true});
+  } else if (selected >= 0 && !controller) {
     repoField.value = example.repo;
     $("workflows").checked = true;
     repoField.removeAttribute("aria-invalid");

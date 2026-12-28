@@ -16,7 +16,9 @@ go run ./tools/previewtest
 go test ./bots-runner
 ```
 
-The first command checks all ten PR metadata jobs for fork, Dependabot and same-repository contributions. It checks expected writes, denied reads and writes, dry runs, failed CI, a passing rerun, an outdated PR head and third-party check feedback. The second starts two real webhook processes behind the signed gateway and verifies isolation and shutdown. These tests do not register webhooks, merge actual pull requests or test an organization’s live token policy.
+The first command checks all ten PR metadata jobs for fork, Dependabot and same-repository contributions. It checks expected writes, denied reads and writes, dry runs, failed CI, a passing rerun, an outdated PR head and third-party check feedback. It also replays all four [manual bot trials](deploying-bots.md#try-selected-items) against a fake API, verifying that dry runs write nothing and only selected open items change when writes are enabled.
+
+The second starts two real webhook processes behind the signed gateway and verifies isolation and shutdown. These tests do not register webhooks, merge actual pull requests or test an organization’s live token policy.
 
 ## Add a fixture
 

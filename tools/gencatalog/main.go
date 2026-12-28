@@ -119,7 +119,7 @@ func main() {
 	check(os.MkdirAll("docs/bots", 0o755))
 	slug := regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	var rows strings.Builder
-	source := []string{"LICENSE", "go.mod", "deploy/Dockerfile", "shared/ghbot/ghbot.go", "shared/ghbot/tracking.go", "shared/ghbot/workflow.go", "shared/ghbot/state.go", "shared/ghbot/policy.go", "shared/ghbot/retry.go"}
+	source := []string{"LICENSE", "go.mod", "deploy/Dockerfile", "shared/ghbot/ghbot.go", "shared/ghbot/tracking.go", "shared/ghbot/workflow.go", "shared/ghbot/state.go", "shared/ghbot/policy.go", "shared/ghbot/retry.go", "shared/ghbot/trial.go"}
 	for _, b := range bots {
 		if !slug.MatchString(b.Name) {
 			log.Fatalf("invalid bot name %q", b.Name)

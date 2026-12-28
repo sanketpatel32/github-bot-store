@@ -17,11 +17,12 @@ import (
 const marker = "<!-- review-reminder -->"
 
 func sweep(client *ghbot.Client, repo string, wait time.Duration) {
-	items, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open", repo))
+	items, trial, err := client.SweepItems(repo, "pulls")
 	if err != nil {
-		log.Printf("list pulls: %v", err)
+		ghbot.ReportFailure("list pulls: %v", err)
 		return
 	}
+	defer trial.Finish()
 	now := time.Now()
 	take := ghbot.ItemBudget()
 	for _, raw := range items {
@@ -129,6 +130,7 @@ func sweep(client *ghbot.Client, repo string, wait time.Duration) {
 			log.Printf("PR #%d: post review reminder: %v", pr.Number, err)
 			continue
 		}
+		trial.Record(pr.Number, fmt.Sprintf("Review reminder · %d pending", len(pending)))
 		log.Printf("PR #%d: reminded %v", pr.Number, pending)
 	}
 }
