@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
+	"github.com/sanketpatel32/repo-triage/shared/ghbot"
 )
 
 // runBackfill rebuilds the draft release from merged PR history. Safe to

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 336" fill="none">
+  <defs>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
+      <circle cx="1.5" cy="1.5" r=".92" fill="#192e55"/>
+    </pattern>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M1 0v5" stroke="#1b3379" stroke-width="1.45"/>
+    </pattern>
+    <clipPath id="lens"><circle cx="288" cy="154" r="66"/></clipPath>
+  </defs>
+  <g stroke="#142747" stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round">
+    <!-- The shadow follows the footprint of the file tray. -->
+    <path d="M28 284q9-13 84-14l158-6q111 0 161 25c-37 16-155 25-224 23-80-2-196-13-179-28Z" fill="url(#dots)" opacity=".55" stroke="none"/>
+    <path d="M82 303h129m-166-6h19m285 6h42" stroke-width="2.3"/>
+    <!-- Back and deep side of the blue folder. -->
+    <path d="M90 257 61 104q-2-10 10-12l63-9q9-1 15 5l13 13 154-18q13-2 14 11l10 163Z" fill="#a2c7ff"/>
+    <path d="m88 264-25-123 26-21 247 22 8 100-31 40Z" fill="#203e9d"/>
+    <!-- Three separate case files. -->
+    <g transform="rotate(-13 188 170)">
+      <path d="M107 47h154a6 6 0 0 1 6 6v181H101V53a6 6 0 0 1 6-6Z" fill="#ffe19a"/>
+      <path d="M110 56h71m-71 7h28" stroke-width="2"/>
+    </g>
+    <g transform="rotate(9 236 160)">
+      <path d="M171 68h69l13-18q2-3 7-3h40q7 0 7 8v153H171Z" fill="#fcb946"/>
+      <path d="M134 66h175a7 7 0 0 1 7 7v147H134Z" fill="#c6ddff"/>
+      <path d="M291 75h16v66h-16z" fill="url(#hatch)" stroke="none"/>
+    </g>
+    <g transform="rotate(-6 190 164)">
+      <path d="M110 62h135l32 31v155H103V69q0-7 7-7Z" fill="#fffdf5"/>
+      <path d="M245 63v25q0 6 6 6h25" fill="#bcd6ff"/>
+      <path d="M123 84h47m-47 8h23" stroke-width="4"/>
+      <path d="M122 106h129" stroke-width="2"/>
+      <g stroke-width="2.5">
+        <circle cx="133" cy="126" r="9.5" fill="#81d7ac"/>
+        <path d="m129 126 3 3 5-6m17 0h54m-54 8h29"/>
+        <circle cx="133" cy="160" r="9.5" fill="#ffb87d"/>
+        <path d="M133 155v6m0 4v.1m21-9h65m-65 8h42"/>
+        <circle cx="133" cy="193" r="9.5"/>
+        <path d="M154 190h43m-43 8h60"/>
+      </g>
+    </g>
+    <path d="m77 156 12 72 219-9 22-86 15 9-7 107-34 34-197 10Z" fill="#2347b5"/>
+    <path d="m308 226 23-48 10 55-33 46Z" fill="url(#hatch)" stroke="none"/>
+    <!-- Front lip with a cutout and brass file label. -->
+    <path d="m74 174 57 10q6 1 9 9l4 12q2 5 10 6l65 10q7 1 11-5l6-9q4-6 11-5l56 7q9 1 8 12l-5 61q-1 10-12 11l-192 3q-10 0-13-11L63 186q-3-14 11-12Z" fill="#3866ee"/>
+    <path d="m75 184 52 9m22 26 70 10m25-19 46 6" stroke="#aac9ff" stroke-width="2.4"/>
+    <path d="m89 268 10 15q4 3 13 3l192-2q0 9-11 9l-190 3q-11 0-14-11Z" fill="url(#hatch)" stroke="none"/>
+    <path d="m159 237 70 6q5 0 5 5l-1 17q0 5-5 5l-66-3q-5 0-6-5l-2-20q0-6 5-5Z" fill="#ffcf63" stroke-width="2.5"/>
+    <path d="m164 245 61 4-1 14-59-3Z" fill="#fffdf5" stroke-width="1.8"/>
+    <path d="m173 252 21 1.5 9 .6" stroke-width="2.1"/>
+    <!-- A magnified open issue. -->
+    <g transform="rotate(-34 288 154)">
+      <path d="M276 225h24v32h-24z" fill="#adb7c5"/>
+      <rect x="268" y="246" width="40" height="83" rx="15" fill="#122441"/>
+      <rect x="269" y="243" width="36" height="81" rx="15" fill="#ffbd48"/>
+      <path d="M278 258v48" stroke="#fff3c7" stroke-width="4.5"/>
+      <path d="M299 284v26q0 5-5 8" stroke-width="2"/>
+      <rect x="266" y="240" width="43" height="16" rx="5" fill="#fdd584"/>
+    </g>
+    <circle cx="290" cy="158" r="80" fill="#142747"/>
+    <circle cx="288" cy="154" r="79" fill="#3767f5"/>
+    <path d="M216 141a74 74 0 0 1 61-60" stroke="#bedbff" stroke-width="3"/>
+    <circle cx="288" cy="154" r="67" fill="#e2f4ff"/>
+    <g clip-path="url(#lens)">
+      <path d="M222 89h85l19 133H214Z" fill="#fffdf5" stroke="none"/>
+      <path d="m232 124 42-5m-62 15 45-5m-50 35 42-5m-44 19 39-6m-10 27 38-5" stroke-width="4"/>
+      <path d="m315 111 18 104h29V101Z" fill="url(#dots)" stroke="none" opacity=".42"/>
+      <circle cx="287" cy="153" r="28" fill="#ffcb68" stroke-width="4"/>
+      <path d="m285 140 2 14" stroke-width="5.75"/>
+      <circle cx="288.5" cy="165.5" r="3.5" fill="#142747" stroke="none"/>
+      <path d="M246 120q19-25 49-24m13 3 3 1" stroke="white" stroke-width="7"/>
+      <path d="M340 168q-5 22-25 33" stroke="white" stroke-width="4.5"/>
+    </g>
+    <circle cx="288" cy="154" r="66" stroke-width="3.8"/>
+    <path d="M333 67 346 43m3 36 25-17m-14 33 22-2M50 146l-14-11m10 27-22-1m24 17-10 7" stroke="#4474ed" stroke-width="4"/>
+  </g>
+</svg>

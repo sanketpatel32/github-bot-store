@@ -7,58 +7,58 @@ const Triage = (() => {
   const rules = {
     failed: {
       title: "Failed default branch checks", bot: "default-branch-ci-watchdog", priority: "Act first",
-      reason: "The latest push with a verdict failed for each workflow below. Check the logs for the failing job.",
-      fix: "The watchdog opens a single issue for a failing workflow. It closes the issue after a successful retry or newer run.",
+      reason: "The most recent completed build failed on the default branch. Open the logs to find the step that failed.",
+      fix: "The bot opens one issue per failing workflow and closes it when a retry or a newer build passes.",
     },
     protected: {
       title: "Priority work marked stale", bot: "stale-bot", priority: "Act first", existing: true,
-      reason: "Each item has a priority marker and a stale label. A stale timer could close it despite that priority.",
-      fix: "Add the pinned label to work that should stay open. Exempt the matching priorities in the existing stale job so it cancels its timers and stops marking similar work.",
+      reason: "These items are marked both high priority and stale. A cleanup bot could close them automatically.",
+      fix: "Add the pinned label to keep this work open. Update the cleanup bot to skip these priorities and cancel any closures it scheduled.",
     },
     blocked: {
-      title:"Runs requiring action", manual:true, priority:"Act first",
-      reason:"GitHub marked these runs as action required. A maintainer may need to review a permission, approval or workflow prompt before CI can proceed.",
-      fix:"Open the run and read GitHub’s request. For a contribution from a fork, review the proposed changes before deciding whether to allow the run. Keep this decision with a maintainer.",
+      title:"Builds that need a maintainer", manual:true, priority:"Act first",
+      reason:"GitHub needs a maintainer to review a request before these builds can proceed.",
+      fix:"Open the run to see what GitHub needs. For a pull request from a fork, review the code before allowing it to run.",
     },
     pullFailed: {
       title:"Failing checks on open PRs", bot:"ci-failure-commenter", priority:"Act first",
-      reason:"These GitHub Actions runs failed on the current head of an open pull request. Follow the run link for logs or open the PR to review the change.",
-      fix:"The commenter posts one warning per workflow. It updates the warning after a passing rerun on the same PR and ignores outdated commits.",
+      reason:"These builds failed on the latest commit of an open pull request. Open the logs to see why.",
+      fix:"The bot comments on the pull request with a link to the failed build. It updates that comment when the build passes.",
     },
     reminders: {
       title: "Duplicate release reminders", bot: "release-reminder", priority: "Review", existing: true,
-      reason: "Multiple open issues start with the release bot’s tracking marker. They should share one thread.",
-      fix: "Review replies before closing duplicates. Use one schedule and update the bot so it checks for an existing reminder before posting.",
+      reason: "The release bot has several open reminders for the same repository.",
+      fix: "Check the replies before closing duplicate issues. Keep one schedule and let the bot update the same reminder each time.",
     },
     outdated: {
-      title: "Release reminder below threshold", bot: "release-reminder", priority: "Review", existing: true,
-      reason: "The current commit count is below the threshold recorded in the open release reminder.",
+      title: "Release reminder may be out of date", bot: "release-reminder", priority: "Review", existing: true,
+      reason: "There are fewer unreleased commits than the reminder says are needed for a release.",
       fix: "Check the release comparison. The updated bot closes its tracked reminder when the count falls below the configured threshold.",
     },
     ciEvents: {
-      title: "Missing Actions completion trigger", bot: "ci-failure-commenter", priority: "Review", existing: true,
-      reason: "This workflow listens for external checks. Its triggers miss completions from GitHub Actions CI.",
-      fix: "Keep the external checks and select the PR workflow by name for workflow_run. The updated bots verify run attempts. The commenter and auto-merger also check the current PR head.",
+      title: "Bots missing build results", bot: "ci-failure-commenter", priority: "Review", existing: true,
+      reason: "This workflow listens for external checks, so the bots miss results from GitHub Actions builds.",
+      fix: "Keep the external checks. Add a workflow_run trigger for the pull request build so the bots can respond when it finishes, including after a retry.",
     },
     forkWrites: {
-      title: "PR bot writes limited on forks", bot: "pr-size-labeler", priority: "Review", existing: true,
-      reason: "This workflow runs a metadata bot on pull_request. Fork events normally receive a read-only token, so a label, status or comment may fail.",
-      fix: "Keep tests on pull_request. Move metadata updates to a separate pull_request_target job that runs bot code from the trusted default branch. Never run a contributor’s code in that job.",
+      title: "Limited access on forks", bot: "pr-size-labeler", priority: "Review", existing: true,
+      reason: "GitHub usually gives pull requests from forks read-only access. That can prevent a bot from adding labels, comments or check results.",
+      fix: "Keep tests on pull_request. Run bot updates separately with pull_request_target and trusted code from the default branch. Never run a contributor’s code in that job.",
     },
     breaking: {
-      title: "Unacknowledged breaking changes", bot: "breaking-change-guard", priority: "Review",
-      reason: "A PR declares a breaking change in its title or a footer and lacks the breaking-change label.",
+      title: "Breaking changes without a label", bot: "breaking-change-guard", priority: "Review",
+      reason: "The title or description flags a breaking change, but the pull request is missing the breaking-change label.",
       fix: "Review the migration notes before labeling the PR. The guard reports a failing commit status until a maintainer adds the label.",
     },
     reviews: {
-      title: "Review requests waiting over a day", bot: "review-reminder", priority: "Review",
-      reason: "An individual review has been pending for at least 24 hours. No matching reminder followed the latest request.",
-      fix: "Check whether the reviewer is available. The reminder bot mentions only overdue reviewers and starts a new timer if someone requests their review again.",
+      title: "Overdue reviews", bot: "review-reminder", priority: "Review",
+      reason: "These pull requests have waited at least 24 hours for a review. We found no reminder since the latest request.",
+      fix: "The bot sends one reminder to each overdue reviewer. If someone requests another review, the wait starts again.",
     },
     triage: {
       title: "Issues waiting for triage", bot: "issue-triage-reminder", priority: "Review",
       reason: "These issues have been open for at least 24 hours without a label, assignee or milestone.",
-      fix: "Assign an owner or label the issue. The triage bot adds needs-triage on its next sweep and removes it when someone picks up the issue.",
+      fix: "Assign an owner or add a label. The bot marks unattended issues with needs-triage and removes the label when someone picks them up.",
     },
     release: {
       title: "Changes waiting for release", bot: "release-reminder", priority: "Review",
@@ -68,15 +68,15 @@ const Triage = (() => {
     idle: {
       title: "Issues quiet for over 30 days", bot: "stale-bot", priority: "Review",
       reason: "These issues have no recent updates, assignee, milestone, priority marker, pinned label or stale label.",
-      fix: "Decide what still matters. The suggested setup warns after 30 days and leaves issues open. Review the dry run before enabling changes.",
+      fix: "The bot can ask for an update after 30 days. By default it leaves issues open. Preview the list before turning it on.",
     },
     aging: {
       title: "Older PRs without an age label", bot: "pr-aging-bot", priority: "Optional",
-      reason: "These open, non-draft PRs are at least seven days old and lack the age label for their current tier.",
+      reason: "These pull requests have been open for at least a week. Their labels don’t show how long they’ve been waiting.",
       fix: "Check whether the author needs a decision. The age bot updates one label at 7, 14 and 30 days so reviewers can filter the backlog.",
     },
     titles: {
-      title: "Nonconventional PR titles", bot: "conventional-pr-check", priority: "Optional",
+      title: "PR titles outside the convention", bot: "conventional-pr-check", priority: "Optional",
       reason: "These titles do not match the default Conventional Commits pattern. Skip this check if your team uses another convention.",
       fix: "For squash merges, use a title such as “fix(api): handle empty results”. The check reports a commit status on new or edited PRs.",
     },
@@ -99,7 +99,11 @@ const Triage = (() => {
   const clean = text => text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").slice(0, 1024);
 
   function repository(input) {
-    const name = String(input).trim().replace(/^https:\/\/github\.com\//i, "").replace(/\/$/, "").replace(/\.git$/i, "");
+    // A copied GitHub link may point to a specific item. Keep only the repo,
+    // never the path, query parameters or fragment. Bare names stay strict.
+    const raw = String(input).trim();
+    const link = /^https:\/\/github\.com\/([^/?#]+\/[^/?#]+)(?:\/(?:issues|pull|pulls|actions|tree|blob|commit|releases|discussions)(?:\/[^\s?#]*)?)?\/?(?:[?#]\S*)?$/i.exec(raw);
+    const name = (link?.[1] || raw).replace(/\/$/, "").replace(/\.git$/i, "");
     const match = /^([a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)\/([a-z0-9_.-]{1,100})$/i.exec(name);
     if (!match || /^\.{1,2}$/.test(match[2])) throw new Error("Enter owner/repo or a full https://github.com/owner/repo URL.");
     return name;
@@ -266,7 +270,10 @@ const Triage = (() => {
         } else if (/^(pull_request_target|pull_request|check_run|check_suite|workflow_run)\s*:/.test(text)) triggers.add(text.split(":")[0].trim());
       }
       if (/^(?:issues|pull-requests|statuses):\s*write\b/.test(text)) write = true;
-      if (text.startsWith("- ")) action = /^- uses:\s*sanketpatel32\/github-bot-store@[\w.-]+/.test(text);
+      if (text.startsWith("- ")) action = false;
+      if (/^(?:- )?uses:/.test(text)) {
+        action = /^(?:- )?uses:\s*["']?sanketpatel32\/repo-triage@[\w./-]+["']?\s*(?:#.*)?$/i.test(text);
+      }
       const direct = /^(?:- )?run:\s*go run \.\/bots\/([\w-]+)\s*(?:#.*)?$/.exec(text);
       const selected = action && /^bot:\s*["']?([\w-]+)["']?\s*(?:#.*)?$/.exec(text);
       const bot = direct?.[1] || selected?.[1];
@@ -565,6 +572,7 @@ const Triage = (() => {
     const invalid = () => { throw new Error("Choose a JSON report saved by Repo Triage."); };
     if (report?.version !== 1 || !short(report.repo) || repository(report.repo) !== report.repo ||
         !validRef(report.branch) || !short(report.checked) || !Number.isFinite(Date.parse(report.checked)) ||
+        (report.revision !== undefined && !(short(report.revision) && /^[a-f0-9]{40}$/i.test(report.revision))) ||
         ![report.issues,report.pulls,report.runs].every(optionalCount) ||
         ![report.private,report.archived,report.issuesEnabled].every(v => typeof v === "boolean") ||
         (report.release !== null && !(validRef(report.release?.tag) && count(report.release.ahead))) ||
@@ -612,8 +620,9 @@ const Triage = (() => {
 
   function url(report, item) {
     const target = "https://github.com/" + report.repo;
-    if (item.kind === "compare") return target + comparison(report.release.tag,report.branch);
-    if (item.kind === "workflows") return target + "/blob/" + ref(report.branch) + "/.github/workflows/" + ref(item.title) + "#L" + item.line;
+    const revision = report.revision || report.branch;
+    if (item.kind === "compare") return target + comparison(report.release.tag,revision);
+    if (item.kind === "workflows") return target + "/blob/" + ref(revision) + "/.github/workflows/" + ref(item.title) + "#L" + item.line;
     return target + "/" + item.kind + "/" + item.number;
   }
 
@@ -683,13 +692,13 @@ const Triage = (() => {
     let estimate = "";
     if (items.length && threshold && items.every(i => count(i.hours))) {
       const n = items.filter(i => i.hours >= threshold).length;
-      estimate = "Matching the selected delay · " + n + " of " + items.length + " listed items. ";
+      estimate = n + " of " + items.length + " listed items meet this delay. ";
     } else if (items.length) {
       estimate = "The report found " + items.length + (items.length === 1 ? " match" : " matches") + " at the default thresholds. ";
     }
     const closure = bot !== "stale-bot" ? "" : values.CLOSE_AFTER_DAYS === "0" ?
       " Automatic closure is off." : " A new warning allows " + plural(Number(values.CLOSE_AFTER_DAYS),"day") + " before closure.";
-    return estimate + "A full sweep can change up to " + plural(cap,"item") + " per run." + closure;
+    return estimate + "The bot can change up to " + plural(cap,"item") + " per run." + closure;
   }
 
   function reminderStatus(report, group) {
@@ -742,7 +751,7 @@ const Triage = (() => {
       for (const flow of installed(report,key)) {
         lines.push("", (flow.confirmed ? "Existing bot reference" : "Possible matching workflow") + " · [" + plain(flow.file) + "](https://github.com/" + report.repo + "/actions/workflows/" + ref(flow.file) + ")" + (flow.active ? "" : " (inactive)"));
       }
-      if (!rule.manual) lines.push("", "Review [" + rule.bot + "](https://github.com/sanketpatel32/github-bot-store/tree/main/bots/" + rule.bot + ").");
+      if (!rule.manual) lines.push("", "Review [" + rule.bot + "](https://github.com/sanketpatel32/repo-triage/tree/main/bots/" + rule.bot + ").");
     }
     return lines.join("\n") + "\n";
   }

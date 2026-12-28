@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install one published Linux bot. Set BOT_STORE_VERSION to pin a tag.
+# Install one published Linux bot. Set REPO_TRIAGE_VERSION to pin a tag.
 set -eu
 
 bot="${1:-}"
@@ -15,8 +15,8 @@ case "$(uname -m)" in
   *) echo "Unsupported architecture. Build from source." >&2; exit 1 ;;
 esac
 
-tag="${BOT_STORE_VERSION:-latest}"
-base="https://github.com/sanketpatel32/github-bot-store/releases"
+tag="${REPO_TRIAGE_VERSION:-${BOT_STORE_VERSION:-latest}}"
+base="https://github.com/sanketpatel32/repo-triage/releases"
 case "$tag" in
   latest) base="$base/latest/download" ;;
   *[!a-zA-Z0-9._-]*) echo "Invalid release tag." >&2; exit 1 ;;

@@ -8,8 +8,8 @@
 <meta property="og:title" content="Merged branch cleanup · Repo Triage">
 <meta property="og:description" content="Deletes the source branch after a merge if its tip has not changed and no other open PR needs it.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/branch-sweeper.html">
-<link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/branch-sweeper.html">
+<meta property="og:url" content="https://sanketpatel32.github.io/repo-triage/bots/branch-sweeper.html">
+<link rel="canonical" href="https://sanketpatel32.github.io/repo-triage/bots/branch-sweeper.html">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../site.css">
 <script src="../theme.js"></script>
@@ -19,7 +19,8 @@
 <header class="site-nav">
   <nav class="container" aria-label="Main">
     <a class="brand" href="../index.html"><img src="../mark.svg" alt="" width="30" height="30">Repo Triage</a>
-    <a class="nav-end" href="../index.html#gallery">Bot library</a>
+    <div class="nav-views nav-end"><a href="../index.html#check">Check a repo</a></div>
+    <div class="nav-tools"><button id="theme" class="icon-btn" type="button" aria-label="Switch color theme"></button></div>
   </nav>
 </header>
 <main id="details" class="container detail">
@@ -28,18 +29,18 @@
   <h1>Merged branch cleanup</h1>
   <p class="intro">Deletes the source branch after a merge if its tip has not changed and no other open PR needs it.</p>
   <div class="actions">
-    <a class="btn primary" href="../index.html#setup/branch-sweeper">Configure bot</a>
-    <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/branch-sweeper">Source and README ↗</a>
+    <a class="btn primary" href="../index.html#setup/branch-sweeper">Set up bot</a>
+    <a class="btn" href="https://github.com/sanketpatel32/repo-triage/tree/main/bots/branch-sweeper">Source and README ↗</a>
   </div>
+  <p>Setup starts with a dry run so you can see what the bot would change.</p>
   <dl>
-    <div><dt>Events</dt><dd>Pull requests</dd></div>
-    <div><dt>Token permissions</dt><dd><code>contents: write, pull-requests: read</code></dd></div>
-    <div><dt>Self-hosted port</dt><dd><code>8104</code></dd></div>
+    <div><dt>When it runs</dt><dd>Pull requests</dd></div>
+    <div><dt>GitHub permissions</dt><dd><code>contents: write, pull-requests: read</code></dd></div>
   </dl>
   <h2>Before you enable it</h2>
   <ul><li>Skips forks, protected branches and the default branch.</li></ul>
   <h2>Self-hosting</h2>
-  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
+  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The default port is <code>8104</code>. The <a href="https://github.com/sanketpatel32/repo-triage/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
   <a class="btn" href="../index.html#generator?bot=branch-sweeper&amp;mode=binary">Set up on a server</a>
 </main>
 </body>

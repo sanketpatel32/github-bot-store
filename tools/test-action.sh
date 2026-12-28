@@ -24,7 +24,7 @@ cat > "$tmp/bin/curl" <<'CURL'
 set -eu
 [ "$1" = -fsSL ] && [ "$3" = -o ] || exit 1
 case "$2" in
-  https://github.com/sanketpatel32/github-bot-store/releases/download/v0.1.1/*) ;;
+  https://github.com/sanketpatel32/repo-triage/releases/download/v0.1.1/*) ;;
   *) exit 1 ;;
 esac
 cp "$FIXTURES/${2##*/}" "$4"
@@ -48,7 +48,7 @@ export VERSION=v0.1.1 ENV_CONFIG='DRY_RUN=true'
 )
 bash "$root/tools/run-bot.sh"
 reject() {
-  if BOT_STORE_VERSION="$VERSION" sh "$root/install.sh" "$BOT" "$tmp/installed" >"$tmp/reject.log" 2>&1; then
+  if REPO_TRIAGE_VERSION="$VERSION" sh "$root/install.sh" "$BOT" "$tmp/installed" >"$tmp/reject.log" 2>&1; then
     echo 'invalid release accepted'; exit 1
   fi
   test ! -f "$tmp/installed/$BOT"

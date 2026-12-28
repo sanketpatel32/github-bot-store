@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile for any bot in the store — build with:
+# Multi-stage Dockerfile for any Repo Triage bot — build with:
 #   docker build -f deploy/Dockerfile --build-arg BOT=stale-bot -t stale-bot .
 # Static Go binaries mean the runtime image carries nothing but the binary.
 FROM golang:1.26-alpine AS build

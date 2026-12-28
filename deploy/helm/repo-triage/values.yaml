@@ -1,5 +1,5 @@
 # Which bots to deploy — each becomes a Deployment+Service.
-# Any bot name from the store works; they're all the same shape.
+# Use a bot name from the Repo Triage library.
 bots:
   - name: pr-size-labeler
     port: 8101

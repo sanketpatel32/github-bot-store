@@ -1,0 +1,6 @@
+apiVersion: v2
+name: repo-triage
+description: Repo Triage bots for GitHub issues, pull requests and releases
+type: application
+version: 0.1.0
+appVersion: "latest"

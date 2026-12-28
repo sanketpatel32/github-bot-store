@@ -4,25 +4,7 @@ const $ = id => document.getElementById(id);
 const icon = name => `<svg aria-hidden="true" class="icon"><use href="#i-${name}"/></svg>`;
 const esc = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-const storeURL = "https://github.com/sanketpatel32/github-bot-store";
-
-const systemTheme = matchMedia("(prefers-color-scheme: dark)");
-function syncTheme() {
-  const dark = document.documentElement.dataset.theme ?
-    document.documentElement.dataset.theme === "dark" : systemTheme.matches;
-  $("theme").innerHTML = icon(dark ? "sun" : "moon");
-  $("theme").setAttribute("aria-label", dark ? "Use light mode" : "Use dark mode");
-  return dark;
-}
-$("theme").onclick = () => {
-  const next = syncTheme() ? "light" : "dark";
-  setTheme(next);
-  try { localStorage.setItem("repo-triage-theme", next); } catch {}
-  syncTheme();
-};
-systemTheme.addEventListener("change", syncTheme);
-window.addEventListener("storage", syncTheme);
-syncTheme();
+const projectURL = "https://github.com/sanketpatel32/repo-triage";
 
 function download(filename, value, type) {
   const link = document.createElement("a");
@@ -50,17 +32,60 @@ async function copy(node, status) {
 }
 
 // A timestamped report from this project, rendered by the same path as live checks.
-const example = JSON.parse($("example").textContent);
-let report;
+const example = Triage.validate(JSON.parse($("example").textContent));
+let report = example;
 const scanError = $("scan-error");
 const repoField = $("repository");
 const findingIcons = { failed:"run", pullFailed:"run", blocked:"alert", protected:"alert", reminders:"copy", outdated:"clock", breaking:"alert", ciEvents:"run", forkWrites:"pr",
   reviews:"pr", triage:"issue", release:"branch", aging:"clock", idle:"clock", titles:"pr" };
 
+// These are the outcomes of this project's saved check, never live advice.
+const cases = {
+  protected: ["priority issues marked stale", "We changed the bot to skip priority issues."],
+  reminders: ["duplicate release reminders", "The bot now updates one issue instead of opening another."],
+  ciEvents: ["bots missing build results", "The bots now get notified when a GitHub Actions build finishes."],
+  forkWrites: ["bots with limited access on forks", "We separated code tests from tasks like adding labels."]
+};
+const affectedCount = group => Triage.ruleFor(group).affected?.length ?? group.items.length;
+$("cases").innerHTML = example.findings.map(group => {
+  const { key } = group;
+  const [title, outcome] = cases[key];
+  return `<li><a href="#example/${key}">
+    <span class="case-icon ${key}">${icon(findingIcons[key])}</span>
+    <strong>${affectedCount(group)} ${title}</strong><span>${outcome}</span>${icon("caret")}
+  </a></li>`;
+}).join("");
+
+function reportView(open) {
+  $("check").classList.toggle("has-report",open);
+  $("report").hidden = !open;
+  $("cases").hidden = $("example-intro").hidden = open;
+  $("start-over").hidden = !open;
+  $("report-link").textContent = open ? "Report" : "Check a repo";
+}
+
+function startOver() {
+  if (controller) return;
+  reportView(false);
+  report = example;
+  $("report").replaceChildren();
+  $("setup").replaceChildren();
+  repoField.value = "";
+  repoField.removeAttribute("aria-invalid");
+  $("workflows").checked = false;
+  scanError.textContent = $("scan-status").textContent = "";
+  $("recovery").hidden = true;
+  if (location.hash.startsWith("#example/")) history.replaceState(null,"","#check");
+  window.scrollTo(0,0);
+  repoField.focus({preventScroll:true});
+}
+$("start-over").onclick = startOver;
+
 function timestamp(checked) {
   return new Date(checked).toLocaleString("en-GB", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit", timeZoneName:"short", timeZone:"UTC"});
 }
 function workflowURL(file) {
+  if (report.revision) return `https://github.com/${report.repo}/blob/${report.revision}/.github/workflows/${encodeURIComponent(file)}`;
   return "https://github.com/" + report.repo + "/actions/workflows/" + encodeURIComponent(file);
 }
 function flowLink(flow) {
@@ -82,24 +107,25 @@ function changeList(previous) {
   </details>`;
 }
 
-function renderReport(data, label, compare = true) {
+function renderReport(data, label, compare = true, selected = 0) {
   const previous = compare && report && report.repo.toLowerCase() === data.repo.toLowerCase() &&
     Date.parse(report.checked) < Date.parse(data.checked) ? report : null;
   report = Triage.validate(data);
   const { repo, branch, checked, findings, warnings, release } = report;
   const [owner, name] = repo.split("/");
   const sampled = report.coverage?.total > report.issues + report.pulls;
-  const coverage = [["issue",sampled ? "Issues sampled" : "Open issues","Issues",report.issues], ["pr",sampled ? "PRs sampled" : "Open pull requests","PRs",report.pulls], ["run","Recent push runs","Runs",report.runs]];
-  if (report.coverage?.pullHeads && report.coverage.pullHeads !== report.pulls) coverage.push(["pr","PR heads checked","Heads",report.coverage.pullHeads]);
-  if (report.coverage?.prRuns != null) coverage.push(["run","Recent PR runs","PR runs",report.coverage.prRuns]);
+  const coverage = [["issue",sampled ? "Issues sampled" : "Open issues","Issues",report.issues], ["pr",sampled ? "PRs sampled" : "Open pull requests","PRs",report.pulls], ["run","Default branch builds","Builds",report.runs]];
+  if (report.coverage?.pullHeads && report.coverage.pullHeads !== report.pulls) coverage.push(["pr","PR commits checked","PR commits",report.coverage.pullHeads]);
+  if (report.coverage?.prRuns != null) coverage.push(["run","Pull request builds","PR builds",report.coverage.prRuns]);
   if (report.coverage?.workflowFiles != null) coverage.push(["branch","Workflow files","Files",report.coverage.workflowFiles]);
   if (report.coverage?.reviews) coverage.push(["clock","Review timelines","Timelines",report.coverage.reviews]);
   const notes = [...warnings];
   if (report.archived) notes.unshift("This repository is archived. Unarchive it before making changes.");
   if (!report.issuesEnabled) notes.unshift("Issues are disabled. Bots that open issues require this feature.");
   const showGroups = findings.some(g => Triage.rules[g.key].priority !== "Review");
-  const filename = repo.replace("/", "-") + "-triage";
-  $("report").hidden = false;
+  const filename = repo.replace("/", "-") + "-report-" + new Date(checked).toISOString().slice(0,10);
+  reportView(true);
+  if (report !== example && location.hash.startsWith("#example/")) history.replaceState(null,"","#check");
   $("recovery").hidden = true;
   $("report").innerHTML = `
     <div class="report-head">
@@ -111,28 +137,30 @@ function renderReport(data, label, compare = true) {
         <p class="metadata">${icon("branch")} <bdi>${esc(branch)}</bdi> <span>·</span> <time datetime="${esc(checked)}">${esc(timestamp(checked))}</time></p>
       </div>
       <div class="actions">
-        ${report.private ? "" : `<button class="icon-btn refresh" id="refresh" aria-label="Scan ${repo} again">${icon("refresh")}</button>`}
-        <button class="btn" id="save-json">Save JSON</button>
-        <button class="btn" id="export">${icon("download")} Export Markdown</button>
+        ${report.private || report === example ? "" : `<button class="icon-btn refresh" id="refresh" aria-label="Check ${repo} again" title="Check again">${icon("refresh")}</button>`}
+        <button class="btn" id="save-json" title="Save a JSON file to reopen here">${icon("download")} Save report</button>
+        <button class="btn" id="export" title="Download a Markdown summary">Export Markdown</button>
       </div>
     </div>
+    ${report === example ? `<p class="example-note">We’ve since fixed these problems. <button class="text-btn" type="button" id="refresh">Check the repo today ${icon("arrow")}</button></p>` : ""}
     ${notes.length ? `<div class="notice">${notes.map(n => `<p>${esc(n)}</p>`).join("")}${report.coverage?.partial ? '<button type="button" class="text-btn" id="partial-local">Run locally</button>' : ""}</div>` : ""}
     ${previous ? changeList(previous) : ""}
     <div class="workspace">
       <div class="rail">
         <div class="rail-head"><h3>Findings</h3><span class="total">${findings.length}</span></div>
         <div class="findings" role="group" aria-label="Choose a finding">
-          ${findings.map(({key,items},i) => {
+          ${findings.map((group,i) => {
+            const {key} = group;
             const {priority,title} = Triage.rules[key];
             const label = showGroups && (i === 0 || Triage.rules[findings[i-1].key].priority !== priority);
             return `${label ? `<h4 class="rank">${priority}</h4>` : ""}
               <button data-finding="${i}" aria-controls="evidence" aria-pressed="false">
                 <span class="signal ${key}">${icon(findingIcons[key])}</span>
-                <span>${title}</span><span class="total">${items.length}</span>
+                <span>${title}</span><span class="total">${affectedCount(group)}</span>
               </button>`;
           }).join("")}
         </div>
-        <div class="coverage"><h3>Scan coverage</h3>
+        <div class="coverage"><h3>What we checked</h3>
           <dl>${coverage.map(([symbol,title,short,n]) => `<div><dt>${icon(symbol)}<span class="wide">${title}</span><span class="narrow">${short}</span></dt><dd>${n ?? "Unavailable"}</dd></div>`).join("")}</dl>
           ${release ? `<a class="compare" href="${esc(Triage.url(report, {kind:"compare"}))}" target="_blank" rel="noreferrer">${icon("branch")}${release.ahead} ${release.ahead === 1 ? "commit" : "commits"} since ${esc(release.tag)} ${icon("out")}</a>` : ""}
         </div>
@@ -150,7 +178,7 @@ function renderReport(data, label, compare = true) {
   for (const button of document.querySelectorAll("[data-finding]")) {
     button.onclick = () => showFinding(Number(button.dataset.finding), true);
   }
-  showFinding(0, false);
+  showFinding(selected, false);
 }
 
 function showFinding(index, move) {
@@ -158,15 +186,17 @@ function showFinding(index, move) {
   const panel = $("evidence");
   document.querySelectorAll("[data-finding]").forEach((button,i) => button.setAttribute("aria-pressed", String(index === i)));
   if (!group) {
-    const partial = report.warnings.length > 0;
+    const partial = report.warnings.length > 0 || report.coverage?.partial;
     panel.innerHTML = `<div class="empty${partial ? " limited" : ""}">${icon(partial ? "alert" : "check")}
-      <h3 id="finding-title">${partial ? "No matches in the data checked" : "No findings in this scan"}</h3>
-      <p>${partial ? "Coverage is limited. Check the notes above before drawing conclusions." :
-        "None of the checked rules matched. There’s no automation to add for these checks."}</p></div>`;
+      <h3 id="finding-title">${partial ? "No problems found so far" : "Nothing needs attention here"}</h3>
+      <p>${partial ? "Some checks couldn’t finish. See the notes above for what’s missing." :
+        "We found no problems in the activity we checked. Save this report to compare it with a later check."}</p></div>`;
     return;
   }
   const { key, items } = group;
   const rule = Triage.ruleFor(group);
+  const bot = bots.find(b => b.name === rule.bot);
+  panel.dataset.rule = key;
   const flows = Triage.installed(report,key);
   const existing = rule.existing || flows.length > 0;
   const disabled = report.archived || (!report.issuesEnabled && ["failed","triage","idle","reminders","outdated","release"].includes(key));
@@ -175,17 +205,23 @@ function showFinding(index, move) {
   const summary = Triage.reminderStatus(report,group);
   const linked = flows.slice(0,3).map(f => `<span>${f.confirmed ? "Found in" : "Possible match in"} ${flowLink(f)}${f.active ? "" : " (inactive)"}</span>`).join("");
   const pulls = new Set(items.map(item => item.pull).filter(Boolean));
-  const result = items.length + " affected " + unit + (items.length === 1 ? "" : "s") +
+  const result = (rule.affected ? rule.affected.length + (rule.affected.length === 1 ? " bot in " : " bots in ") + items.length + " " : items.length + " affected ") + unit + (items.length === 1 ? "" : "s") +
     (pulls.size && items.every(i => i.pull) ? " on " + pulls.size + (pulls.size === 1 ? " PR" : " PRs") : "");
+  const action = rule.affected?.length > 1 ? "Review " + rule.affected.length + " bot jobs" :
+    rule.existing ? "See the fix" : existing ? "Review setup" : "Set up bot";
   panel.innerHTML = `
+    <div class="finding-nav">
+      <button type="button" class="text-btn" id="back-to-list">${icon("back")} All findings</button>
+      ${report === example ? "<span>Example · fixed</span>" : ""}
+    </div>
     <h3 id="finding-title" tabindex="-1">${rule.title}</h3>
     <p class="explain">${rule.reason}</p>
     ${summary ? `<p class="comparison">${icon("branch")} <strong>${esc(summary)}</strong></p>` : ""}
     <section class="fix">
-      <div class="fix-head">${rule.manual ? `${icon("shield")}<h4>Maintainer review</h4>` : `${icon("bot")}<h4>${rule.affected?.length > 1 ? "Review " + rule.affected.length + " bot jobs" : `${existing ? "Review" : "Suggested bot"} <code>${rule.bot}</code>`}</h4>`}</div>
+      <div class="fix-head">${icon(rule.manual ? "shield" : "bot")}<h4>${rule.manual ? "What to review" : rule.affected?.length > 1 ? "What to change" : esc(bot.title)}</h4></div>
       <p>${rule.fix}</p>
       ${linked ? `<div class="installed">${linked}</div>` : ""}
-      ${rule.manual ? "" : disabled ? '<p>Setup is unavailable for this repository.</p>' : `<button type="button" class="text-btn configure" aria-haspopup="dialog">${rule.existing ? "View fix" : existing ? "Compare setup" : "Configure bot"} ${icon("arrow")}</button>`}
+      ${rule.manual ? "" : disabled ? '<p>Setup is unavailable for this repository.</p>' : `<button type="button" class="text-btn configure" aria-haspopup="dialog">${action} ${icon("arrow")}</button>`}
     </section>
     <div class="affected"><h4>${result}</h4>
       ${items.length > 10 ? `<label class="reference-filter">${icon("search")}<span class="sr-only">Search affected items</span><input type="search" id="reference-query" placeholder="Filter by title or number" autocomplete="off" spellcheck="false"></label>` : ""}
@@ -193,6 +229,10 @@ function showFinding(index, move) {
     <p role="status" class="hint" id="reference-status"></p>
     <ul id="references"></ul><button class="text-btn" type="button" id="more" hidden></button>`;
 
+  $("back-to-list").onclick = () => {
+    document.querySelector(".findings [aria-pressed=true]").focus({preventScroll:true});
+    document.querySelector(".rail").scrollIntoView({block:"start"});
+  };
   let shown = 0;
   let matches = items;
   function showMore() {
@@ -231,6 +271,7 @@ function showFinding(index, move) {
     openSetup(rule.bot,"actions",items.filter(i => i.workflow || i.ciName),existing,{},true);
   };
   if (move) {
+    if (report === example) history.replaceState(null,"","#example/" + key);
     $("scan-status").textContent = rule.title + ". " + result + ".";
     if (matchMedia("(max-width: 48rem)").matches) {
       $("finding-title").focus({preventScroll:true});
@@ -245,14 +286,14 @@ function showAdjustment(group) {
   const observed = {};
   let title, body, snippet = "";
   if (key === "protected") {
-    title = "Protect priority work";
+    title = "Keep priority issues open";
     const labels = items.map(i => i.detail.replace(/ · stale$/,"")).filter(l => /^(?:p[012]|priority[ :/-]+(?:p[012]|high|critical)|critical|urgent)$/i.test(l));
     const exemptions = new Set(["pinned","critical","urgent","P0","P1","P2",...labels]);
     observed.EXEMPT_LABELS = [...exemptions].join(",");
     if (observed.EXEMPT_LABELS.length > 160) delete observed.EXEMPT_LABELS;
-    body = `<p>Apply <strong>pinned</strong> to the work that needs to stay open. Check the current workflow before its next sweep.</p>
-      <h2>Update the stale job</h2>
-      <p>Merge these values into the job’s <code>env</code> block and keep any other exemptions. The updated bot cancels its own timers for matching work. It leaves stale labels from an unknown source alone.</p>`;
+    body = `<p>Add the <strong>pinned</strong> label to work you want to keep open. Check who added the stale label before removing it.</p>
+      <h2>Tell the bot which issues to skip</h2>
+      <p>Add these settings to the job’s <code>env</code> section. Keep any labels you already exclude. The updated bot cancels its own countdowns and leaves other bots’ labels alone.</p>`;
     snippet = `EXEMPT_LABELS: "${observed.EXEMPT_LABELS || "pinned"}"\nEXEMPT_TITLE_PREFIXES: "[P0],[P1],[P2]"\nDRY_RUN: "true"`;
   } else if (key === "reminders" || key === "outdated") {
     const thresholds = [...new Set(items.map(i => i.threshold))];
@@ -263,25 +304,25 @@ function showAdjustment(group) {
       <h2>${resolved ? "Review before closing" : "Keep one reminder thread"}</h2>
       <p>${resolved ? "The release may already cover these reminders." : "Keep the newest relevant issue."}
       Read the replies and check for unfinished work before closing any threads. The bot leaves duplicates for human review.</p>
-      <p>Run a single scheduled job. It looks for the reminder marker in open <code>release</code> issues and stops if the lookup fails.</p>`;
+      <p>Keep one scheduled job. It checks open <code>release</code> issues for a previous reminder and stops if it can’t check.</p>`;
     snippet = `THRESHOLD_COMMITS: "${observed.THRESHOLD_COMMITS || "20"}"\nDRY_RUN: "true"`;
   } else if (key === "ciEvents") {
-    title = "Listen for PR builds";
-    body = `<p>Use your PR build’s exact workflow name in place of <code>ci</code>. The setup uses it for both the trigger and <code>CI_WORKFLOW_NAME</code>. Keep any external check triggers.</p>`;
+    title = "Notify bots when builds finish";
+    body = `<p>Replace <code>ci</code> with the exact name of your pull request build. The preview uses it for both the trigger and <code>CI_WORKFLOW_NAME</code>. Keep any triggers for external checks.</p>`;
   } else {
     title = "Separate builds from PR updates";
     body = `<p>Keep builds on <code>pull_request</code> with read access. Give metadata updates a separate workflow that runs reviewed code from the default branch.</p>
       <p>Never run PR code, reuse PR caches or artifacts, or put PR text in shell commands in this workflow.</p>`;
   }
   const jobChoice = affected?.length > 1 ?
-    `<div class="form-grid"><label>Job to compare<select id="adjust-job">${affected.map(name=>`<option>${esc(name)}</option>`).join("")}</select></label></div>` :
-    `<h2>${esc(bot)}</h2>`;
+    `<div class="form-grid"><label>Bot to update<select id="adjust-job">${affected.map(name=>`<option value="${esc(name)}">${esc(bots.find(b=>b.name === name).title)}</option>`).join("")}</select></label></div>` :
+    `<h2>${esc(bots.find(b=>b.name === bot).title)}</h2>`;
   $("modal-title").textContent = title;
   $("setup").innerHTML = `${body}
     ${affected ? jobChoice + '<p id="job-description" role="status"></p>' : ""}
     <pre tabindex="0" role="region" aria-label="${affected ? "Proposed trigger" : "Proposed settings"}"><code id="change">${esc(snippet)}</code></pre>
     <div class="actions">
-      <button class="btn primary" id="compare-workflow" type="button">Compare workflow ${icon("arrow")}</button>
+    <button class="btn primary" id="compare-workflow" type="button">Preview updated workflow ${icon("arrow")}</button>
       ${affected ? "" : `<button class="btn" id="copy-fix" type="button">${icon("copy")} Copy settings</button><span role="status"></span>`}
     </div>
     <p id="existing-jobs"></p>`;
@@ -315,9 +356,10 @@ let controller;
 function recover(message, offerLocal = true) {
   scanError.textContent = message;
   $("report").hidden = true;
-  $("recovery").hidden = false;
+  $("previous-report").hidden = $("start-over").hidden;
+  $("recovery").hidden = !offerLocal && $("previous-report").hidden;
   $("local-retry").hidden = !offerLocal;
-  $("previous-report").textContent = report === example ? "Show saved example" : "Show previous report";
+  $("previous-report").textContent = report === example ? "Show example again" : "Show previous report";
 }
 $("previous-report").onclick = () => {
   $("recovery").hidden = true;
@@ -331,15 +373,17 @@ $("scan").onsubmit = async event => {
   event.preventDefault();
   if (controller) { controller.abort(); return; }
   scanError.textContent = "";
+  $("scan-status").textContent = "";
   let repo;
   try { repo = Triage.repository(repoField.value); } catch (err) {
     repoField.setAttribute("aria-invalid","true");
-    recover(err.message,false);
+    recover("Enter a GitHub link like https://github.com/cli/cli or a name like cli/cli.",false);
     repoField.focus();
     return;
   }
   repoField.removeAttribute("aria-invalid");
   const workflows = $("workflows").checked;
+  repoField.value = repo;
   controller = new AbortController();
   const signal = controller.signal;
   // A slow optional endpoint should not discard completed checks. Only an
@@ -348,7 +392,10 @@ $("scan").onsubmit = async event => {
   signal.addEventListener("abort",() => network.abort(),{once:true});
   const timer = setTimeout(() => network.abort(), workflows ? 60000 : 35000);
   $("scan-btn").textContent = "Cancel";
-  repoField.readOnly = $("import").disabled = $("workflows").disabled = true;
+  $("scan").classList.add("running");
+  $("start-over").disabled = true;
+  $("cases").hidden = $("example-intro").hidden = true;
+  repoField.readOnly = $("local").disabled = $("import").disabled = $("workflows").disabled = true;
   $("report").hidden = $("recovery").hidden = true;
   $("report").setAttribute("aria-busy","true");
   const onProgress = status => {
@@ -367,14 +414,17 @@ $("scan").onsubmit = async event => {
     };
     const result = await Triage.scan(repo,read,Date.now(),{workflows,signal,onProgress});
     signal.throwIfAborted();
-    renderReport(result,"Live scan",report !== example || workflows);
+    renderReport(result,"Live check",!$("start-over").hidden && (report !== example || workflows));
     $("scan-status").textContent = `Checked ${result.repo}. ${result.findings.length} findings.${result.warnings.length ? " Coverage is limited." : ""}`;
-    if (!$("check").hidden && !document.querySelector("dialog[open]")) $("report-title").focus({preventScroll:!matchMedia("(max-width: 48rem)").matches});
+    if (!$("check").hidden && !document.querySelector("dialog[open]")) {
+      window.scrollTo(0,0);
+      $("report-title").focus({preventScroll:true});
+    }
   } catch (err) {
     if (signal.aborted) {
       $("scan-status").textContent = "Scan canceled.";
-      $("report").hidden = false;
-      repoField.focus();
+      $("report").hidden = $("start-over").hidden;
+      ($("report").hidden ? repoField : $("report-title")).focus();
     } else {
       recover(err instanceof TypeError ? "Can’t reach GitHub. Check your connection or import a local report." : err.message);
       $("scan-status").textContent = "";
@@ -382,7 +432,10 @@ $("scan").onsubmit = async event => {
   } finally {
     clearTimeout(timer);
     controller = null;
-    repoField.readOnly = $("import").disabled = $("workflows").disabled = false;
+    $("scan").classList.remove("running");
+    $("start-over").disabled = false;
+    $("cases").hidden = $("example-intro").hidden = !$("start-over").hidden;
+    repoField.readOnly = $("local").disabled = $("import").disabled = $("workflows").disabled = false;
     $("scan-btn").innerHTML = scanLabel;
     $("privacy").innerHTML = privacyHint;
     $("report").removeAttribute("aria-busy");
@@ -391,11 +444,10 @@ $("scan").onsubmit = async event => {
 repoField.oninput = () => {
   repoField.removeAttribute("aria-invalid");
   scanError.textContent = "";
-  if (!repoField.value) {
-    $("recovery").hidden = true;
-    $("report").hidden = false;
-  }
+  $("local-retry").hidden = true;
+  $("recovery").hidden = $("start-over").hidden;
 };
+$("about-link").onclick = () => $("explain").click();
 $("explain").onclick = () => {
   if (!$("rules").children.length) {
     $("rules").innerHTML = Object.values(Triage.rules).map(rule =>
@@ -406,17 +458,33 @@ $("explain").onclick = () => {
 $("local").onclick = () => {
   let repo;
   try { repo = Triage.repository(repoField.value); } catch {}
-  $("replace-repo").hidden = Boolean(repo);
+  $("local-repo").value = repo || "";
   $("local-workflows").checked = $("workflows").checked;
   const stamp = new Date().toISOString().slice(0,19).replace(/\D/g,"");
   function command() {
+    let target;
+    try { target = Triage.repository($("local-repo").value); } catch {}
+    $("local-error").textContent = "";
+    $("local-repo").removeAttribute("aria-invalid");
+    $("copy-command").disabled = !target;
     const flags = ($("full-check").checked ? " --full" : "") + ($("local-workflows").checked ? " --workflows" : "");
-    $("command").textContent = `node check-repo.mjs ${repo || "owner/repo"} --gh${flags} --save report-${stamp}.json`;
+    $("command").textContent = `node check-repo.mjs ${target || "owner/repo"} --gh${flags} --save report-${stamp}.json`;
     $("local-dialog").querySelector("[role=status]").textContent = "";
   }
+  $("local-repo").oninput = command;
+  $("local-repo").onblur = () => {
+    if ($("copy-command").disabled && $("local-repo").value) {
+      $("local-repo").setAttribute("aria-invalid","true");
+      $("local-error").textContent = "Enter the owner and repository, like cli/cli.";
+    }
+  };
   $("full-check").onchange = $("local-workflows").onchange = command;
   command();
   $("local-dialog").showModal();
+  $("local-dialog").scrollTop = 0;
+};
+$("local-dialog").onclose = () => {
+  $("local-repo").value = $("command").textContent = "";
 };
 $("download-checker").onclick = async event => {
   const button = event.currentTarget;
@@ -433,6 +501,10 @@ $("download-checker").onclick = async event => {
   } finally { button.ariaDisabled = "false"; }
 };
 $("copy-command").onclick = event => copy($("command"),event.currentTarget.nextElementSibling);
+$("local-import").onclick = () => {
+  $("local-dialog").close();
+  $("import").click();
+};
 $("import").onclick = () => $("upload").click();
 $("upload").onchange = async event => {
   const file = event.target.files[0];
@@ -447,15 +519,16 @@ $("upload").onchange = async event => {
     repoField.removeAttribute("aria-invalid");
     repoField.value = data.private ? "" : data.repo;
     $("workflows").checked = data.coverage?.workflowFiles != null;
-    $("report-title").focus();
+    window.scrollTo(0,0);
+    $("report-title").focus({preventScroll:true});
   } catch {
-    recover("Choose a Repo Triage JSON report up to 32 MB.",false);
+    recover("Open a JSON file saved by Repo Triage, up to 32 MB.",false);
   } finally {
     $("scan-btn").disabled = $("import").disabled = false;
   }
 };
 
-renderReport(example,"Saved example");
+reportView(false);
 
 const bots = BOTS.slice().sort((a, b) => a.title.localeCompare(b.title));
 const filters = [$("search"), $("category"), $("trigger"), $("permfilter")];
@@ -469,8 +542,8 @@ const rows = bots.map(bot => {
   row.innerHTML = `<span class="bot-icon">${icon(symbol)}</span>
     <div><h2><a href="bots/${bot.name}.html">${esc(bot.title)}</a></h2>
     <p>${esc(bot.desc)}</p></div>
-    <span class="trigger">${icon(bot.schedule ? "clock" : "branch")}${esc(bot.schedule ? bot.events : bot.gh_events.join(", ").replaceAll("_"," "))}</span>
-    <button class="btn" data-bot="${bot.name}" aria-label="Set up ${bot.name}" aria-haspopup="dialog">Set up ${icon("arrow")}</button>`;
+    <span class="trigger">${icon(bot.schedule ? "clock" : "branch")}${esc(bot.events)}</span>
+    <button class="btn" data-bot="${bot.name}" aria-label="Set up ${esc(bot.title)}" aria-haspopup="dialog">Set up ${icon("arrow")}</button>`;
   row.querySelector("button").onclick = () => openSetup(bot.name);
   $("bots").append(row);
   const words = [bot.name, bot.title, bot.desc, bot.category, bot.events, ...bot.notes, ...bot.gh_events].join(" ").toLowerCase().replace(/[-_]/g, " ");
@@ -500,6 +573,7 @@ filterBots();
 // Keep existing catalog, setup and self-hosting URLs working.
 function route(event) {
   const [path, query] = location.hash.split("?");
+  if (path === "#main") return;
   const params = new URLSearchParams(query);
   const generator = path === "#generator";
   const setup = path.startsWith("#setup/");
@@ -509,10 +583,24 @@ function route(event) {
   $("check").hidden = library;
   $(library ? "report-link" : "bots-link").removeAttribute("aria-current");
   $(library ? "bots-link" : "report-link").setAttribute("aria-current", "page");
-  document.title = library ? "Bot library · Repo Triage" : "Repo Triage · GitHub Bot Store";
-  if (event) {
+  document.title = library ? "Bot library · Repo Triage" : "Repo Triage · Check a GitHub repository";
+  const exampleKey = path.startsWith("#example/") ? path.slice(9) : "";
+  const selected = example.findings.findIndex(g=>g.key===exampleKey);
+  if (selected >= 0 && !controller) {
+    repoField.value = example.repo;
+    $("workflows").checked = true;
+    repoField.removeAttribute("aria-invalid");
+    scanError.textContent = "";
+    renderReport(example, "Example report", false, selected);
+    window.scrollTo(0,0);
+    $("report-title").focus({preventScroll:true});
+    if (matchMedia("(max-width: 48rem)").matches) showFinding(selected,true);
+  } else if (path === "#start" || (!path && report === example)) {
+    if (event) startOver();
+    if (path === "#start") history.replaceState(null,"","#check");
+  } else if (event) {
     window.scrollTo(0, 0);
-    $(library ? "library-title" : "check-title").focus({preventScroll:true});
+    $(library ? "library-title" : $("report").hidden ? "check-title" : "report-title").focus({preventScroll:true});
   }
   if (path.startsWith("#cat-")) {
     $("category").value = bots.find(b => "#cat-" + b.category.toLowerCase().replace(/[^a-z]/g, "") === path)?.category || "";
@@ -592,7 +680,7 @@ function openSetup(name, initialMode = "actions", workflows = [], updating = fal
         ${field("target", ["Repository", report === example || report.private ? "" : report.repo])}
         ${Object.entries(config).map(([id, spec]) => id === "CI_WORKFLOW" && options.length ? select(id, "Workflow", options) : id === "CI_WORKFLOW_NAME" && choices.length > 1 ? select(id, spec[0], choices.map(value=>[value,value])) : field(id, spec)).join("")}
       </div>
-      <label class="dry"><input type="checkbox" id="dry" name="dry" checked>Dry run · log changes without writing to GitHub</label>
+      <label class="dry"><input type="checkbox" id="dry" name="dry" checked>Dry run · show what would change without writing to GitHub</label>
       <p id="impact" role="status" hidden></p>
       <p id="permission-summary"></p>
       <p class="error" id="form-error" role="alert"></p>
@@ -610,8 +698,8 @@ function openSetup(name, initialMode = "actions", workflows = [], updating = fal
         <pre tabindex="0" role="region" aria-label="Generated setup"><code id="output"></code></pre>
       </details>
     </div>
-    <div class="links"><a href="${storeURL}/tree/main/bots/${name}">Source ${icon("out")}</a>
-      <a href="${storeURL}/blob/main/docs/deploying-bots.md">Deployment guide ${icon("out")}</a></div>`;
+    <div class="links"><a href="${projectURL}/tree/main/bots/${name}">Source ${icon("out")}</a>
+      <a href="${projectURL}/blob/main/docs/deploying-bots.md">Deployment guide ${icon("out")}</a></div>`;
   const mode = $("mode");
   mode.value = Object.hasOwn(modes, initialMode) ? initialMode : "actions";
   $("target").placeholder = "owner/repo";
@@ -645,17 +733,17 @@ function openSetup(name, initialMode = "actions", workflows = [], updating = fal
     if (error) {
       $("output").textContent = "";
       $("permission-summary").textContent = "";
-      if (showError || invalid.value.trim()) {
+      if (showError) {
         invalid.setAttribute("aria-invalid", "true");
         $("form-error").textContent = error;
-      } else if (!invalid.value) {
-        $("form-error").textContent = "Complete the settings to generate your setup.";
+      } else if (invalid === $("target") && !invalid.value) {
+        $("form-error").textContent = "Enter a repository to see the setup.";
       }
       return;
     }
     if ($("dry").checked) values.DRY_RUN = "true";
     const selected = mode.value;
-    const context = onGitHub ? fromReport : repo?.toLowerCase() === report.repo.toLowerCase();
+    const context = onGitHub ? fromReport : report !== example && repo.toLowerCase() === report.repo.toLowerCase();
     const impact = Triage.impact(context ? report : null,name,values);
     $("impact").hidden = !impact;
     $("impact").textContent = impact;
@@ -668,7 +756,7 @@ function openSetup(name, initialMode = "actions", workflows = [], updating = fal
     $("output").textContent = Setup.generate(bot,selected,{config:values,repo,schedule:$("schedule")?.value});
     const file = {actions:name+".yml",agent:name+".txt",docker:"compose.yml",binary:name+".sh"}[selected];
     const help = {
-      actions: updating ? "The ZIP includes an inactive example. Merge the changes into your existing job and update its bot source." :
+      actions: updating ? "The ZIP contains a preview that won’t run on its own. Copy the changes into your existing workflow and update the bot source." :
         "Unzip at your repository root. Commit the workflow and .github/repo-triage source on your default branch." +
         (bot.schedule ? " Choose Run workflow in Actions to test it." : " Check the next matching event in Actions."),
       agent: "Open the ZIP in your repository. The prompt references the included source.",
