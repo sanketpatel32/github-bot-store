@@ -192,6 +192,23 @@ test("generated triggers, permissions, durable state and token references match 
   assert.match(yaml("flaky-test-tracker"), /path: .github\/repo-triage\/flaky-state.json/);
 });
 
+test("only the live flake tracker opts in to saving state on workflow completion", () => {
+  const workflow = readFileSync(require.resolve("../.github/workflows/bots-checks.yml"),"utf8").replace(/\r\n/g,"\n");
+  assert.equal(workflow.match(/cache-mode:/g)?.length,1);
+  assert.match(workflow,/^  flaky-test-tracker:\n(?:    .*\n)*?    cache-mode: write$/m);
+  for (const bot of bots) {
+    const config = {PROJECT_OWNER:"org",PROJECT_NUMBER:"1"};
+    const live = setup.generate(bot,"actions",{config});
+    const dry = setup.generate(bot,"actions",{config:{...config,DRY_RUN:"true"}});
+    assert.doesNotMatch(dry,/cache-mode: write|actions\/cache@/);
+    if (bot.name === "flaky-test-tracker") {
+      assert.match(live,/^    cache-mode: write$/m);
+      assert.match(live,/actions\/cache@/);
+      assert.match(dry,/actions\/cache\/restore@/);
+    } else assert.doesNotMatch(live,/cache-mode: write/);
+  }
+});
+
 test("settings reject template injection, out-of-range numbers and invalid thresholds", () => {
   assert.ok(setup.validate("BRANCH", "feature/\nnext: xyz"));
   assert.ok(setup.validate("SKIP_LABEL", "${{ secrets.TOKEN }}"));
