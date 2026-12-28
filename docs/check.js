@@ -96,6 +96,7 @@ const Triage = (() => {
   const failure = new Set(["failure","timed_out","action_required","startup_failure"]);
   const ordered = groups => Object.keys(rules).filter(key => groups[key]?.length).map(key => ({ key, items: groups[key] }));
   const plural = (n, noun) => n + " " + noun + (n === 1 ? "" : "s");
+  const ageLabel = days => "aging/" + (days >= 30 ? "ancient" : days >= 14 ? "stale" : "week");
   const clean = text => text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").slice(0, 1024);
 
   function repository(input) {
@@ -174,8 +175,8 @@ const Triage = (() => {
       }
       if (kind === "pull") {
         if (t.breaking && !labels.includes("breaking-change")) add("breaking", item(t.breaking));
-        const tier = age >= 30 ? "ancient" : age >= 14 ? "stale" : "week";
-        if (age >= 7 && !labels.includes("aging/" + tier)) add("aging", item(age + " days open · aging/" + tier));
+        const tier = ageLabel(age);
+        if (age >= 7 && !labels.includes(tier)) add("aging", {...item(age + " days open · " + tier), hours:Math.floor((now-t.created)/3600000)});
         if (!/^(feat|fix|chore|docs|refactor|test|perf|ci|build|style|revert)(\(.+\))?!?: .+/.test(title)) {
           add("titles", item("Nonstandard prefix or description"));
         }
@@ -596,7 +597,7 @@ const Triage = (() => {
       for (const item of group.items) {
         if (!id(item?.number) || !short(item.title) || !short(item.detail) || seen.has(item.number)) invalid();
         seen.add(item.number);
-        if (item.hours !== undefined && (!["idle","reviews","triage"].includes(key) || !count(item.hours))) invalid();
+        if (item.hours !== undefined && (!["idle","reviews","triage","aging"].includes(key) || !count(item.hours))) invalid();
         if (item.severity !== undefined && (key !== "protected" || ![0,1,2].includes(item.severity))) invalid();
         if (item.threshold !== undefined && (!["outdated","reminders"].includes(key) || !id(item.threshold))) invalid();
         if (key !== "failed" && key !== "blocked" && item.workflow !== undefined) invalid();
@@ -714,9 +715,61 @@ const Triage = (() => {
       (threshold ? " · " + (ahead < threshold ? "below" : "at or above") + " the recorded threshold of " + threshold + "." : ".");
   }
 
+  const plain = text => clean(text).replace(/@/g,"@\u200b").replace(/:\/\//g,":\u200b//")
+    .replace(/[\\*_\x60<>\[\]~|#]/g,"\\$&");
+
+  // Only offer work already observed in the snapshot. Shortening a delay
+  // cannot tell us about new issues, pending requests or changes since then.
+  function trialPreview(report, key, delay) {
+    const group = report.findings.find(g => g.key === key);
+    if (!group || !["idle","triage","reviews","aging"].includes(key)) throw new Error("No trial for this finding");
+    const days = key === "idle";
+    const threshold = key === "aging" ? 0 : days ? delay * 24 : delay;
+    if (key !== "aging" && (!id(delay) || delay > (days ? 365 : 8760))) throw new Error("Invalid delay");
+    const waiting = new Map();
+    if (key === "reviews") {
+      for (const g of report.findings) {
+        if (g.key !== "blocked" && g.key !== "pullFailed") continue;
+        for (const i of g.items) if (i.pull && !waiting.has(i.pull)) waiting.set(i.pull,i);
+      }
+    }
+    const message = {
+      idle: `This issue has been inactive for over ${delay} days and is now marked stale. This is a reminder only. It will stay open.`,
+      triage: "Add the needs-triage label if the issue still has no label, assignee or milestone.",
+      reviews: "Mention the overdue reviewers and ask “Could you review this PR when you have a chance?”",
+      aging: "Update the age label based on the opening date. Keep any unrelated labels.",
+    }[key];
+    const rows = group.items.map(item => {
+      // Version 1 reports initially recorded PR age only in the detail line.
+      const legacy = key === "aging" && /^(\d{1,6}) days open · aging\/(week|stale|ancient)$/.exec(item.detail);
+      const hours = item.hours ?? (legacy ? Number(legacy[1])*24 : undefined);
+      const build = waiting.get(item.number);
+      let skip = "";
+      if (build) skip = "Check build first";
+      else if (hours === undefined && threshold > (days ? 720 : 24)) skip = "Age unknown";
+      else if (hours < threshold) skip = "Too recent";
+      const action = {idle:"Warn", triage:"Label", reviews:"Remind",
+        aging:hours === undefined ? "Age label" : ageLabel(Math.floor(hours/24))}[key];
+      return {item, action, skip, hours, build};
+    });
+    return {rows,message,delay:key === "aging" ? "" : plural(delay,days ? "day" : "hour"),held:rows.filter(row=>row.build)};
+  }
+
+  function trialMarkdown(report,key,preview,numbers) {
+    const selected = preview.rows.filter(row => !row.skip && numbers.has(row.item.number));
+    const lines = ["# Repo Triage · " + report.repo, "", "## " + rules[key].title,
+      "", "Checked " + plain(report.checked) + (preview.delay ? " · Delay of " + preview.delay : "") + ".",
+      "", key === "idle" ? "Proposed comment after adding the stale label\n\n> " + preview.message : preview.message,
+      "", "Selected " + selected.length + " of " + preview.rows.length + " items in this finding.", ""];
+    if (report.private) lines.push("Private repository. Review titles before sharing.", "");
+    for (const {item,action} of selected) {
+      lines.push(`- [ ] ${action} [#${item.number}](${url(report,item)}) ${plain(item.title).trim()}`);
+    }
+    lines.push("", "This plan uses a saved check. Verify the current state before applying changes.");
+    return lines.join("\n") + "\n";
+  }
+
   function markdown(report, previous) {
-    const plain = text => clean(text).replace(/@/g,"@\u200b").replace(/:\/\//g,":\u200b//")
-      .replace(/[\\*_\x60<>\[\]~|#]/g,"\\$&");
     const link = (item, source = report) => "[" + (item.kind === "compare" ? "Compare" : item.kind === "workflows" ? "Line " + item.line : "#" + item.number) +
       "](" + url(source,item) + ") " + plain(item.title);
     const lines = [
@@ -761,7 +814,7 @@ const Triage = (() => {
     return lines.join("\n") + "\n";
   }
 
-  return {repository, rules, ruleFor, inspect, inspectWorkflow, pullFailures, overdueReviews, declaration, scan, url, publicRead, markdown, validate, installed, compare, reminderStatus, impact};
+  return {repository, rules, ruleFor, inspect, inspectWorkflow, pullFailures, overdueReviews, declaration, scan, url, publicRead, markdown, validate, installed, compare, reminderStatus, impact, trialPreview, trialMarkdown};
 })();
 
 if (typeof module !== "undefined") module.exports = Triage;

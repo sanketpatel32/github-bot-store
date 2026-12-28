@@ -2,11 +2,19 @@
 
 Repo Triage checks GitHub for failed builds, pull requests waiting for review and issues that might close too soon. Each finding links to the work and explains what you can fix yourself or automate with a bot.
 
-**[Check a public repo](https://sanketpatel32.github.io/repo-triage/)** · [Explore a real example](https://sanketpatel32.github.io/repo-triage/#example/protected) · [Check a private repo](#run-locally)
+**[Check a public repo](https://sanketpatel32.github.io/repo-triage/)** · [Try the cleanup bot](https://sanketpatel32.github.io/repo-triage/#example-intro) · [Check a private repo](#run-locally)
 
 Paste a GitHub link or `owner/repo` and choose **Check repo**. Links to issues, pull requests and builds work too. The page reads public data directly from GitHub. It needs no sign-in, runs no code from the repository and makes no changes. You can also open [docs/index.html](docs/index.html) from a checkout.
 
-The example shows this project before we fixed four problems. We found priority issues marked stale, [duplicate release reminders](https://github.com/sanketpatel32/repo-triage/issues/155), [bots missing build results](https://github.com/sanketpatel32/repo-triage/issues/97) and [bots unable to update pull requests from forks](https://github.com/sanketpatel32/repo-triage/issues/98). Choose **Check the repo today** to compare it with the current repository.
+The [saved example](https://sanketpatel32.github.io/repo-triage/#example/protected) shows this project before we fixed four problems. We found priority issues marked stale, [duplicate release reminders](https://github.com/sanketpatel32/repo-triage/issues/155), [bots missing build results](https://github.com/sanketpatel32/repo-triage/issues/97) and [bots unable to update pull requests from forks](https://github.com/sanketpatel32/repo-triage/issues/98). Choose **Check the repo today** to compare it with the current repository.
+
+## Try a bot on just the items you pick
+
+The homepage shows six issues from a December 2026 check of `cli/cli`. At 30 days of inactivity all six would get a reminder. At 90 days only four would. Changing the delay updates the list and the proposed comment without contacting GitHub.
+
+In your own report, choose **Preview changes** for quiet issues, issues awaiting triage, overdue reviews or pull request age labels. Select up to ten items. **Save plan** gives you a Markdown checklist. **Download trial ZIP** builds a [manual GitHub Actions workflow](docs/deploying-bots.md#try-selected-items) for those numbers in that repository.
+
+The preview uses the report’s snapshot. It excludes review requests with failed or blocked builds in that report and links to the runs. The workflow rechecks the selected items when you run it. It logs changes by default. Cleanup trials can post reminders but never close issues.
 
 ## Run locally
 
@@ -41,7 +49,7 @@ The release check compares the latest published release with the default branch.
 ## Act on a finding
 
 1. Follow the links to the issue, PR, build or workflow line. If the repo already runs the bot, compare the current job first.
-2. Choose **Set up bot** for a new bot or review the suggested fix for an existing workflow. The setup starts in dry-run mode. Download the ZIP for the selected bot. It includes the source needed by its workflow.
+2. For recurring automation, choose **Full setup** or **Set up bot**. Review the suggested fix first if there’s an existing workflow. The setup starts in dry-run mode. Download the ZIP for the selected bot. It includes the source needed by its workflow.
 3. Review the diff and the preview log. A new workflow goes under `.github/workflows/`. An update template goes under `.github/repo-triage/examples/` so it cannot start a second job.
 
 [Try the local replays](docs/preview.md) without GitHub credentials. The [deployment guide](docs/deploying-bots.md) covers GitHub Actions, Docker Compose and local Go builds. Self-hosters can use [per-repository policies](docs/repository-policies.md) and [one signed webhook for several bots](bots-runner/README.md).

@@ -54,9 +54,14 @@ const Kit = (() => {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(bot) || !source["bots/"+bot+"/main.go"]) throw new Error("Missing bot source.");
     // Extracting an update must not enable a second workflow.
     const folder = updating ? ".github/repo-triage/examples/" : ".github/workflows/";
-    const target = {actions:folder + bot + ".yml", agent:bot + ".txt", binary:bot + ".sh", docker:"compose.yml"}[mode];
+    if (mode === "trial" && (!source["shared/ghbot/trial.go"] || !source["bots/"+bot+"/main.go"].includes(".SweepItems("))) {
+      throw new Error("Trial source unavailable.");
+    }
+    const target = {actions:folder + bot + ".yml", trial:".github/workflows/trial-" + bot + ".yml",
+      agent:bot + ".txt", binary:bot + ".sh", docker:"compose.yml"}[mode];
     if (!target || !output) throw new Error("Missing setup.");
-    const dir = mode === "actions" || mode === "agent" ? ".github/repo-triage/" : "";
+    const dir = mode === "trial" ? ".github/repo-triage/trials/" + bot + "/" :
+      mode === "actions" || mode === "agent" ? ".github/repo-triage/" : "";
     const files = {[target]:output};
     for (const [name,contents] of Object.entries(source)) {
       if (name === "LICENSE" || name === "go.mod" || name === "deploy/Dockerfile" && mode === "docker" ||

@@ -68,7 +68,6 @@ const Setup = (() => {
     const events = bot.gh_events.map(event => trigger(bot,event,config,schedule));
     const dry = config.DRY_RUN === "true";
     const permissions = Object.entries(bot.actions_perms).map(([key, level]) => `  ${key}: ${dry ? "read" : level}`);
-    const token = bot.name === "project-board-sync" ? "secrets.GH_PAT" : "github.token";
     const state = {"stale-bot":"stale-state.json","flaky-test-tracker":"flaky-state.json"}[bot.name];
     const lines = [`name: ${bot.name}`, "on:", ...events, "", "permissions:", ...permissions, ""];
     if (state || bot.schedule) lines.push("concurrency:", '  group: "${{ github.workflow }}"', "");
@@ -78,20 +77,69 @@ const Setup = (() => {
     if (bot.event_types?.pull_request?.length === 1 && bot.event_types.pull_request[0] === "closed") {
       lines.push("    if: github.event.pull_request.merged == true");
     }
-    lines.push("    runs-on: ubuntu-latest", "    timeout-minutes: 15", "    steps:",
+    lines.push("    runs-on: ubuntu-latest", "    timeout-minutes: 15", "    steps:", ...steps(bot,config,state));
+    return lines.join("\n") + "\n";
+  }
+
+  function steps(bot, config, state) {
+    const token = bot.name === "project-board-sync" ? "secrets.GH_PAT" : "github.token";
+    const dry = config.DRY_RUN === "true";
+    const trial = !!config.TRIAL_ITEMS;
+    const root = trial ? `.github/repo-triage/trials/${bot.name}` : ".github/repo-triage";
+    const lines = [
       "      # Run only the reviewed bot source from your default branch.",
       "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
-      "        with:", "          ref: ${{ github.event.repository.default_branch }}",
-      "          persist-credentials: false", "          sparse-checkout: .github/repo-triage",
-      "      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0", "        with:", '          go-version: "1.26"', "          cache: false");
+      "        with:", trial ? "          ref: ${{ github.sha }}" : "          ref: ${{ github.event.repository.default_branch }}",
+      "          persist-credentials: false", "          sparse-checkout: " + root,
+      "      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0", "        with:", '          go-version: "1.26"', "          cache: false"];
     if (state) lines.push(`      - uses: actions/cache${dry ? "/restore" : ""}@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0`,
       "        with:", `          path: .github/repo-triage/${state}`,
       `          key: ${bot.name}-\${{ github.run_id }}-\${{ github.run_attempt }}`, `          restore-keys: ${bot.name}-`);
-    lines.push(`      - run: go run ./bots/${bot.name}`, "        working-directory: .github/repo-triage",
+    const run = "go run ./bots/" + bot.name;
+    if (trial) lines.push("      - run: |", '          : "${TRIAL_ITEMS:?Select at least one item}"', "          " + run);
+    else lines.push("      - run: " + run);
+    lines.push("        working-directory: " + root,
       "        env:", '          GOWORK: "off"', `          GITHUB_TOKEN: \${{ ${token} }}`);
     if (bot.type === "cron") lines.push("          REPO: ${{ github.repository }}");
     for (const [key,value] of Object.entries(config)) lines.push(`          ${key}: ${JSON.stringify(value)}`);
-    return lines.join("\n") + "\n";
+    return lines;
+  }
+
+  // The trial archive has its own source, no schedule and no access to stale
+  // timers. Both jobs run the same commit with different token permissions.
+  const trialFields = {
+    "stale-bot":"STALE_DAYS", "issue-triage-reminder":"GRACE_HOURS",
+    "review-reminder":"REMIND_AFTER_HOURS", "pr-aging-bot":null,
+  };
+  function trial(bot, repo, numbers, delay) {
+    if (!Object.hasOwn(trialFields,bot.name) || typeof repo !== "string" ||
+        !/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[a-z0-9_.-]{1,100}$/i.test(repo) || /\/\.{1,2}$/.test(repo) ||
+        !Array.isArray(numbers) || !numbers.length || numbers.length > 10 || new Set(numbers).size !== numbers.length ||
+        !numbers.every(n => Number.isSafeInteger(n) && n > 0)) throw new Error("Invalid trial selection");
+    const config = {TRIAL_ITEMS:repo + "#" + numbers.join(","), MAX_ITEMS_PER_RUN:String(numbers.length)};
+    const key = trialFields[bot.name];
+    if (key) {
+      if (validate(key,String(delay),fields[bot.name][key][2])) throw new Error("Invalid trial delay");
+      config[key] = String(delay);
+    }
+    if (bot.name === "stale-bot") Object.assign(config,{
+      EXEMPT_PRS:"true", EXEMPT_ASSIGNED:"true", EXEMPT_MILESTONE:"true", EXEMPT_BOTS:"true",
+      EXEMPT_LABELS:fields[bot.name].EXEMPT_LABELS[1], EXEMPT_TITLE_PREFIXES:fields[bot.name].EXEMPT_TITLE_PREFIXES[1],
+      CLOSE_AFTER_DAYS:"0",
+    });
+    const permission = bot.name === "stale-bot" || bot.name === "issue-triage-reminder" ? "issues" : "pull-requests";
+    const job = dry => [
+      "    runs-on: ubuntu-latest", "    timeout-minutes: 15", "    permissions:", "      contents: read",
+      `      ${permission}: ${dry ? "read" : "write"}`, "    env:", `      DRY_RUN: "${dry}"`,
+    ];
+    return [
+      "name: trial-" + bot.name, "on:", "  workflow_dispatch:", "    inputs:", "      apply:",
+      '        description: "Apply changes to the selected items after preview"', "        type: boolean", "        default: false",
+      "", "permissions: {}", "concurrency:", '  group: "${{ github.workflow }}"', "",
+      "jobs:", "  preview:", "    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)",
+      ...job(true), "    steps: &trial", ...steps(bot,config),
+      "", "  apply:", "    needs: preview", "    if: inputs.apply", ...job(false), "    steps: *trial", "",
+    ].join("\n");
   }
 
   function generate(bot, mode, {config = {}, schedule = bot.schedule, repo = "owner/repo"} = {}) {
@@ -136,7 +184,7 @@ const Setup = (() => {
       ...Object.entries(target).map(([key, value]) => `export ${key}='${value}'`),
       `exec ./${bot.name}`, ""].join("\n");
   }
-  return { schedules, fields, generate, trigger, validate };
+  return { schedules, fields, generate, trigger, validate, trial, trialFields };
 })();
 
 if (typeof module !== "undefined") module.exports = Setup;

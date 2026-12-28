@@ -65,7 +65,65 @@ func preview(scenario, bot string) error {
 	if err := s.completions(); err != nil {
 		return err
 	}
+	if err := s.trials(); err != nil {
+		return err
+	}
 	fmt.Println("All local behavior checks passed.")
+	return nil
+}
+
+// Rehearse the same bounded, manual runs as the downloadable workflows.
+// Unlisted GETs and any extra mutations fail the replay.
+func (s sandbox) trials() error {
+	const old = "2020-01-01T00:00:00Z"
+	const issue = `{"number":7,"state":"open","labels":[],"assignees":[],"created_at":"` + old + `","updated_at":"` + old + `"}`
+	const pull = `{"number":7,"state":"open","labels":[],"created_at":"` + old + `","requested_reviewers":[{"login":"alex"}]}`
+	reads := map[string]string{
+		"GET " + base + "/issues/7":             issue,
+		"GET " + base + "/issues/8":             `{"number":8,"state":"closed"}`,
+		"GET " + base + "/pulls/7":              pull,
+		"GET " + base + "/pulls/8":              `{"number":8,"state":"closed"}`,
+		"GET " + base + "/labels/needs-triage":  "{}",
+		"GET " + base + "/labels/stale":         "{}",
+		"GET " + base + "/labels/aging/ancient": "{}",
+		"GET " + base + "/issues/7/timeline":    `[{"event":"review_requested","requested_reviewer":{"login":"alex"},"created_at":"` + old + `"}]`,
+		"GET " + base + "/issues/7/comments":    "[]",
+	}
+	const label = "POST " + base + "/issues/7/labels | "
+	const comment = "POST " + base + "/issues/7/comments | "
+	for _, test := range []struct {
+		bot  string
+		want []string
+	}{
+		{"stale-bot", []string{label + `"stale"`, comment + "This is a reminder only. It will stay open."}},
+		{"issue-triage-reminder", []string{label + `"needs-triage"`}},
+		{"pr-aging-bot", []string{label + `"aging/ancient"`}},
+		{"review-reminder", []string{comment + "@alex — could you review this PR when you have a chance?"}},
+	} {
+		for _, dry := range []bool{true, false} {
+			summary := filepath.Join(s.dir, "trial-summary.md")
+			if err := os.WriteFile(summary, nil, 0600); err != nil {
+				return err
+			}
+			calls := api{reads: reads}
+			if !dry {
+				calls.want = test.want
+			}
+			if err := s.replay(test.bot, "workflow_dispatch", "{}", calls, "TRIAL_ITEMS=example/demo#8,7",
+				"GITHUB_STEP_SUMMARY="+summary, fmt.Sprintf("DRY_RUN=%t", dry)); err != nil {
+				return err
+			}
+			out, err := os.ReadFile(summary)
+			text := string(out)
+			if err != nil || strings.Contains(text, "No changes were made.") != dry ||
+				!strings.Contains(text, "Skipped · already closed") || !strings.Contains(text, "[#7]") ||
+				strings.Count(text, "https://github.com/example/demo/") != 2 ||
+				strings.Contains(text, "No change needed") || strings.Contains(text, "alex") {
+				return fmt.Errorf("%s: incorrect trial summary: %s", test.bot, text)
+			}
+		}
+		fmt.Printf("ok  %s trial · dry run and selected item only\n", test.bot)
+	}
 	return nil
 }
 

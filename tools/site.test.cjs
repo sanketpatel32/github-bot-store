@@ -536,6 +536,121 @@ test("changing a threshold recalculates scope separately from the per-run cap",a
   assert.match(check.impact({...report,release:{tag:"v1",ahead:10}},"release-reminder",{THRESHOLD_COMMITS:"10"}),/at or above/);
 });
 
+test("trials are manual, default to read-only and bind both jobs to one selection", () => {
+  const supported = ["stale-bot","issue-triage-reminder","review-reminder","pr-aging-bot"];
+  for (const bot of bots) {
+    const trial = () => setup.trial(bot,"team/app",[17,9],90);
+    if (!supported.includes(bot.name)) {
+      assert.throws(trial);
+      continue;
+    }
+    const yaml = trial();
+    assert.match(yaml,/^on:\n  workflow_dispatch:\n    inputs:\n      apply:[\s\S]*?type: boolean\n        default: false/m);
+    assert.doesNotMatch(yaml,/schedule:|actions\/cache|pull_request_target/);
+    assert.match(yaml,/^permissions: \{\}$/m);
+    const [preview,apply] = yaml.split("\n  apply:\n");
+    assert.doesNotMatch(preview,/: write/);
+    assert.match(preview,/DRY_RUN: "true"/);
+    assert.match(preview,/github\.event\.repository\.default_branch/);
+    assert.match(preview,/ref: \${{ github.sha }}/);
+    assert.match(preview,/TRIAL_ITEMS: "team\/app#17,9"/);
+    assert.match(preview,/MAX_ITEMS_PER_RUN: "2"/);
+    assert.ok(preview.includes("working-directory: .github/repo-triage/trials/" + bot.name));
+    assert.match(preview,/steps: &trial/);
+    assert.match(apply,/needs: preview\n    if: inputs.apply/);
+    assert.match(apply,/DRY_RUN: "false"/);
+    assert.match(apply,/steps: \*trial/);
+    assert.equal((apply.match(/: write/g)||[]).length,1);
+    assert.ok(apply.includes((["stale-bot","issue-triage-reminder"].includes(bot.name) ? "issues" : "pull-requests") + ": write"));
+    if (bot.name === "stale-bot") {
+      assert.match(yaml,/CLOSE_AFTER_DAYS: "0"/);
+      assert.match(yaml,/EXEMPT_PRS: "true"/);
+    }
+    const field = setup.trialFields[bot.name];
+    if (field) assert.ok(yaml.includes(field+': "90"'));
+  }
+});
+
+test("empty or ambiguous scope, bad timing and untrusted workflow values cannot produce a trial",()=>{
+  const bot = bots.find(b=>b.name==="stale-bot");
+  for (const values of [[],[3,3],[0],[-1],[0.5],["5"],[Number.MAX_SAFE_INTEGER+1],Array.from({length:11},(_,i)=>i+1)]) {
+    assert.throws(()=>setup.trial(bot,"demo/repo",values,30));
+  }
+  for (const repo of ["demo/..","demo/repo#2","test/repo\nOTHER","demo/${{ github.token }}","-x/y"]) {
+    assert.throws(()=>setup.trial(bot,repo,[1],30));
+  }
+  for (const delay of [0,366,-1,"1\nDRY_RUN=false"]) assert.throws(()=>setup.trial(bot,"demo/app",[1],delay));
+  assert.throws(()=>require("../docs/kit.js").build({"bots/stale-bot/main.go":"package main"},"stale-bot","trial","on: push"));
+});
+
+test("preview changes with the delay and exports only eligible, selected items",async ()=>{
+  const report = await check.scan("demo/team",mock([
+    issue(3,{created_at:daysAgo(102),updated_at:daysAgo(100),title:"Link [x](file:demo) @someone"}),
+    issue(4,{created_at:daysAgo(91),updated_at:daysAgo(45)}),
+    issue(5,{created_at:daysAgo(366),updated_at:daysAgo(365)}),
+    issue(6,{created_at:daysAgo(11)}),issue(7,{created_at:daysAgo(1)}),
+  ],[]),now);
+  const eligible = (key,delay)=>check.trialPreview(report,key,delay).rows.filter(r=>!r.skip).map(r=>r.item.number);
+  assert.deepEqual(eligible("idle",30),[5,3,4]);
+  assert.deepEqual(eligible("idle",90),[5,3]);
+  assert.deepEqual(eligible("triage",48),[6]);
+  assert.throws(()=>check.trialPreview(report,"idle",366));
+  assert.throws(()=>check.trialPreview(report,"release",10));
+  const preview = check.trialPreview(report,"idle",90);
+  const plan = check.trialMarkdown({...report,private:true},"idle",preview,new Set([3,4,6]));
+  assert.match(plan,/Private repository/);
+  assert.match(plan,/\/issues\/3\)/);
+  assert.match(plan,/over 90 days.*stay open/);
+  assert.doesNotMatch(plan,/\/issues\/[456]\)|@someone|\[x\]\(file:demo\)/);
+  assert.equal((plan.match(/- \[ \]/g)||[]).length,1);
+});
+
+test("review trials hold each failed or blocked PR once and link back to its build",()=>{
+  const review = (number,hours)=>({kind:"pull",number,hours,title:"Review",detail:"Request"});
+  const build = (number,pull)=>({kind:"actions/runs",number,pull,ciName:"CI",title:"Build",detail:"Result"});
+  const report={repo:"demo/team",checked:daysAgo(1),findings:[
+    {key:"reviews",items:[review(3,132),review(4,240),review(5,36),review(6,96)]},
+    {key:"pullFailed",items:[build(77,3),build(78,3)]},
+    {key:"blocked",items:[build(79,4),build(80,20)]},
+  ]};
+  const preview=check.trialPreview(report,"reviews",48);
+  assert.deepEqual(preview.held.map(r=>r.build.number),[77,79]);
+  assert.equal(check.url(report,preview.held[0].build),"https://github.com/demo/team/actions/runs/77");
+  assert.deepEqual(preview.rows.map(r=>r.skip),["Check build first","Check build first","Too recent",""]);
+  const plan=check.trialMarkdown(report,"reviews",preview,new Set([3,4,5,6]));
+  assert.match(plan,/\/pull\/6\)/);
+  assert.doesNotMatch(plan,/\/pull\/[345]\)/);
+});
+
+test("age label previews handle 7, 14 and 30 day boundaries and old saved reports",()=>{
+  const findings=check.inspect([7,14,30].map(n=>pr(n,{created_at:daysAgo(n)})),[],now);
+  const expected=["aging/ancient","aging/stale","aging/week"];
+  assert.deepEqual(check.trialPreview({findings},"aging").rows.map(r=>r.action),expected);
+  for (const item of findings.find(g=>g.key==="aging").items) delete item.hours;
+  assert.deepEqual(check.trialPreview({findings},"aging").rows.map(r=>r.action),expected);
+  const missing={findings:[{key:"reviews",items:[{number:1,detail:"Older record"}]}]};
+  assert.equal(check.trialPreview(missing,"reviews",72).rows[0].skip,"Age unknown");
+});
+
+test("trial ZIPs carry the scope-aware code without replacing the scheduled workflow or state",async()=>{
+  const kit=require("../docs/kit.js");
+  const source=JSON.parse(readFileSync(require.resolve("../docs/source.js"),"utf8").split("const TRIAGE_SOURCE = ")[1].trim().slice(0,-1));
+  for (const name of Object.keys(setup.trialFields)) {
+    const bot=bots.find(b=>b.name===name);
+    const yaml=setup.trial(bot,"owner/repo",[3],30);
+    const zip=kit.build(source,name,"trial",yaml);
+    const bytes=Buffer.from(await zip.arrayBuffer());
+    const root=".github/repo-triage/trials/"+name+"/";
+    assert.ok(bytes.includes(".github/workflows/trial-"+name+".yml"));
+    assert.ok(bytes.includes(root+"bots/"+name+"/main.go"));
+    assert.ok(bytes.includes(root+"shared/ghbot/trial.go"));
+    assert.ok(bytes.includes(root+"go.mod"));
+    assert.ok(!bytes.includes(".github/workflows/"+name+".yml"));
+    assert.ok(!bytes.includes(".github/repo-triage/bots/"));
+    assert.ok(bytes.includes('TRIAL_ITEMS: "owner/repo#3"'));
+  }
+});
+
 test("the catalog, detail pages and sitemap cover exactly the same bots",()=>{
   const sitemap=readFileSync(require.resolve("../docs/sitemap.xml"),"utf8");
   const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);

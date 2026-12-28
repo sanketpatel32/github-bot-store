@@ -181,19 +181,23 @@ func (opts options) exempt(i issue) bool {
 }
 
 func sweep(client *ghbot.Client, repo string, st *state, staleDays, closeDays int, opts options) {
-	items, err := client.GetAll(fmt.Sprintf("/repos/%s/issues?state=open", repo))
+	items, trial, err := client.SweepItems(repo, "issues")
 	if err != nil {
-		log.Printf("list issues: %v", err)
+		ghbot.ReportFailure("list issues: %v", err)
 		return
 	}
 
+	defer trial.Finish()
 	now := time.Now()
 	staleCutoff := now.Add(-time.Duration(staleDays) * 24 * time.Hour)
 	take := ghbot.ItemBudget()
 
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if closeDays == 0 && !opts.dryRun {
+	if trial != nil {
+		// Trials only issue fresh reminders. Leave scheduled timers untouched.
+		closeDays = 0
+	} else if closeDays == 0 && !opts.dryRun {
 		// Switching to reminders only cancels all close timers, including items
 		// beyond this run's budget. Preserve timestamps for activity detection.
 		changed := false
@@ -224,6 +228,9 @@ func sweep(client *ghbot.Client, repo string, st *state, staleDays, closeDays in
 		stale := hasLabel(i, "stale")
 
 		if isMarked {
+			if trial != nil {
+				continue
+			}
 			// Manual label removal and new exemptions cancel an existing timer.
 			// The warning was recorded only after GitHub accepted it.
 			if exempt || !stale || i.UpdatedAt.After(markedAt) {
@@ -327,6 +334,7 @@ func sweep(client *ghbot.Client, repo string, st *state, staleDays, closeDays in
 				return
 			}
 			if opts.dryRun {
+				trial.Record(i.Number, "Stale label and reminder")
 				log.Printf("[dry-run] would mark %s #%d stale", kind, i.Number)
 				continue
 			}
@@ -342,6 +350,10 @@ func sweep(client *ghbot.Client, repo string, st *state, staleDays, closeDays in
 				log.Printf("warn on #%d: %v", i.Number, err)
 				// Do not start a close timer without the promised warning.
 				client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/stale", repo, i.Number), nil)
+				continue
+			}
+			if trial != nil {
+				trial.Record(i.Number, "Stale label and reminder")
 				continue
 			}
 			// record the mark only after the comment lands — everything after

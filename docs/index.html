@@ -19,6 +19,7 @@
 <script defer src="catalog.js"></script>
 <script defer src="setup.js"></script>
 <script defer src="kit.js"></script>
+<script defer src="trial.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -68,7 +69,7 @@
     <div class="entry">
       <div class="check-copy">
         <h1 id="check-title" tabindex="-1">What needs attention <span>in your repo?</span></h1>
-        <p class="intro">Find stuck pull requests, failed builds and issues that might close too soon. See what to fix and where a bot can help.</p>
+        <p class="intro">Find stuck pull requests, failed builds and issues at risk of closing. Preview a bot’s changes and choose which items it can touch.</p>
       </div>
       <img class="inspection" src="triage.svg" alt="" width="448" height="336">
       <div class="check-controls">
@@ -96,8 +97,8 @@
     <p id="scan-status" class="sr-only" role="status"></p>
     <div class="report-tools">
       <div id="example-intro">
-        <h2 id="example-title">Explore an example</h2>
-        <p>Four problems we fixed in our own repo.</p>
+        <h2>Try the cleanup bot</h2>
+        <p>Change the delay, then uncheck any issues you’d leave alone.</p>
       </div>
       <button id="start-over" class="text-btn" type="button" hidden><svg aria-hidden="true" class="icon"><use href="#i-back"/></svg>New check</button>
       <div class="actions">
@@ -105,7 +106,11 @@
         <input type="file" id="upload" accept=".json,application/json" aria-label="Choose a Repo Triage report" hidden>
       </div>
     </div>
-    <ul id="cases" aria-labelledby="example-title"></ul>
+    <div id="examples">
+      <div id="sample" class="trial"></div>
+      <h2 id="example-title">Four problems we fixed in our own repo</h2>
+      <ul id="cases" aria-labelledby="example-title"></ul>
+    </div>
     <section id="report" aria-label="Repository report" hidden></section>
   </section>
 
@@ -150,6 +155,14 @@
     <button id="local-import" type="button" class="btn"><svg aria-hidden="true" class="icon"><use href="#i-upload"/></svg>Open saved report</button>
   </div>
 </dialog>
+<dialog id="trial-dialog" aria-labelledby="trial-title" closedby="any">
+  <form method="dialog" class="dialog-head">
+    <h1 id="trial-title"></h1>
+    <button type="button" id="trial-review" class="text-btn">Review</button>
+    <button aria-label="Close preview" class="icon-btn" autofocus><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+  </form>
+  <div id="trial-body" class="trial"></div>
+</dialog>
 <dialog id="modal" aria-labelledby="modal-title" closedby="any">
   <form method="dialog" class="dialog-head"><h1 id="modal-title"></h1><button aria-label="Close setup" class="icon-btn"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></form>
   <div class="dialog-body" id="setup"></div>
@@ -162,7 +175,8 @@
     <h2>Follow the links to the work</h2>
     <p>You’ll see which issues, pull requests and builds need attention. Start with failed builds and important issues at risk of closing. Some decisions, like approving a build, need a maintainer.</p>
     <h2>Decide what to automate</h2>
-    <p>Fix an item yourself or download a suggested bot setup. A dry run shows what a bot would change before you allow it to write to GitHub.</p>
+    <p>Choose <strong>Preview changes</strong> for quiet issues, overdue reviews, untriaged issues or pull request age labels. Pick up to ten items, save a checklist or download a manual GitHub Actions trial. A trial checks those items again before it acts.</p>
+    <p>Trials log changes by default. You can allow changes in GitHub when you run the workflow. For recurring jobs, use the full setup instead.</p>
     <details><summary>How much does a check cover?</summary>
       <p>We check up to 200 open issues and pull requests, split between the oldest and most recently updated. We also check the latest release, 100 recent builds on the default branch, up to 100 pull request builds and three review histories.</p>
       <p>Choose <strong>Include workflow files</strong> to read up to 12 GitHub Actions files and check for bot setup problems. Saved reports omit file contents and issue bodies. Use the local checker to cover more activity.</p>

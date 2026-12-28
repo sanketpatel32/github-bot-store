@@ -5,7 +5,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"os"
 	"time"
@@ -32,11 +31,12 @@ func labelForAge(age time.Duration) string {
 }
 
 func sweep(client *ghbot.Client, repo string) {
-	items, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open", repo))
+	items, trial, err := client.SweepItems(repo, "pulls")
 	if err != nil {
-		log.Printf("list pulls: %v", err)
+		ghbot.ReportFailure("list pulls: %v", err)
 		return
 	}
+	defer trial.Finish()
 	now := time.Now()
 	take := ghbot.ItemBudget()
 	for _, raw := range items {
@@ -72,6 +72,7 @@ func sweep(client *ghbot.Client, repo string) {
 			log.Printf("age label PR #%d: %v", pr.Number, err)
 			continue
 		}
+		trial.Record(pr.Number, "Age label · "+want)
 		if added {
 			log.Printf("PR #%d -> %s", pr.Number, want)
 		}
