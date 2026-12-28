@@ -22,7 +22,7 @@ Example: `REQUIRED_SECTIONS="summary,test plan,screenshots"`
 
 - URL: `http://your-server:8112/webhook`
 - Events: **Pull requests**
-- Permissions: `issues: write`
+- Permissions: `pull-requests: write`
 
 ## Notes
 

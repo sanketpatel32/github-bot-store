@@ -8,4 +8,4 @@ Fails a commit status when newly added source files lack a license header, with 
 | `SOURCE_EXTENSIONS` | .go,.js,.ts,.py,.java,.c,.h,.cpp,.rs,.rb | extensions checked |
 | `PORT` | 8120 | webhook port |
 
-Events: pull_request · Permissions: statuses: write, pulls: read, issues: write
+Events: pull_request · Permissions: statuses: write, pull-requests: write

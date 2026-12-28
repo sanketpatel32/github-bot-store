@@ -1,41 +1,20 @@
-# Benchmarks — binary size and memory
+# Local resource measurements
 
-Measured 2026-11-25 on linux/amd64, Go 1.23, `-ldflags="-s -w"`, CGO disabled.
-Reproduce with `./bench.sh` in the repo root.
+Measured on 27 December 2026 using Go 1.26.12 on Linux amd64 under WSL, with `GOMAXPROCS=2`. Results vary with architecture, load and the Go toolchain.
 
-## Results
+| Measurement | Result |
+| --- | ---: |
+| Mean stripped executable size across 30 bots | 6.84 MiB |
+| Idle PR size labeler RSS one second after startup | 6.76 MiB |
+| Shared gateway RSS after the first successful health check | 9.31 MiB |
+| Two child processes, sum of reported RSS | 14.78 MiB |
 
-| Metric | Value |
-|---|---|
-| Binary size (stripped, all 29 executables) | **~5.7MB each** |
-| Idle memory (RSS, webhook server up) | **~5.6MB** |
-| Build time (single bot, warm cache) | ~1-2s |
-| Dependencies | **zero** — Go stdlib only |
+The two children were `pr-size-labeler` and `conventional-pr-check`. Summing RSS can count shared pages more than once. These figures describe startup and idle memory. They do not estimate peak use under deliveries or during a large sweep.
 
-What this means in practice: the entire store — every bot running
-simultaneously — fits in roughly **170MB of RAM**. A $4/month VPS or a
-Raspberry Pi Zero 2W runs all of them without breaking a sweat.
+## Reproduce
 
-## Methodology
+From the project root, run `sh ./bench.sh`. It builds all bots with `CGO_ENABLED=0` and `-ldflags="-s -w"`, counts actual file sizes and measures one loopback webhook process on Linux. Set `BENCH_PORT` if port 18999 is occupied.
 
-```sh
-# binary size
-CGO_ENABLED=0 go build -ldflags="-s -w" -o bot ./bots/stale-bot
-ls -la bot
+For the [two-bot gateway](../bots-runner/README.md), start the documented configuration, wait for a successful `GET /healthz`, and inspect `VmRSS` in `/proc/<pid>/status` for the supervisor and its two children. Both children exited when the gateway received SIGTERM in the local check.
 
-# idle memory — boot the server, read RSS after warmup
-GITHUB_TOKEN=x ALLOW_UNSIGNED_WEBHOOKS=true ./bot &
-sleep 1
-grep VmRSS /proc/$!/status
-```
-
-## Why so small
-
-- **stdlib only** — no dependency tree compiled in, no runtime assets
-- static single binary — no interpreter, no VM, no container runtime needed
-- stripped symbols (`-s -w`) — debug info isn't useful in production here
-- bounded worker pool — memory doesn't grow with load; excess load returns
-  429 for GitHub to retry rather than queuing unboundedly
-
-If you measure a bot exceeding ~8MB RSS at idle, that's a regression —
-please file an issue.
+Run `go test -run '^$' -bench Gateway -benchmem ./bots-runner` to measure routing allocations with a mock HTTP transport. That benchmark excludes the memory used by downstream processes.

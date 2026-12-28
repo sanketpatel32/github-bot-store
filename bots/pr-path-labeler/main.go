@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"strings"
 
@@ -17,7 +18,10 @@ import (
 type PREvent struct {
 	Action string `json:"action"`
 	Number int    `json:"number"`
-	Repo   struct {
+	PR     struct {
+		ChangedFiles int `json:"changed_files"`
+	} `json:"pull_request"`
+	Repo struct {
 		FullName string `json:"full_name"`
 	} `json:"repository"`
 }
@@ -57,20 +61,14 @@ func main() {
 			return
 		}
 
-		files, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls/%d/files", ev.Repo.FullName, ev.Number))
+		files, err := client.PullFiles(ev.Repo.FullName, ev.Number, ev.PR.ChangedFiles)
 		if err != nil {
 			log.Printf("files: %v", err)
 			return
 		}
 		mapping := loadMapping()
 		topDirs := map[string]bool{}
-		for _, raw := range files {
-			var f struct {
-				Filename string `json:"filename"`
-			}
-			if json.Unmarshal(raw, &f) != nil {
-				continue
-			}
+		for _, f := range files {
 			// explicit mapping wins — a file covered by a deliberate mapping
 			// must not ALSO collect the implicit area label for its directory,
 			// or maintainers cannot keep automation/ownership signals clean (#136)
@@ -94,7 +92,7 @@ func main() {
 		var wanted []string
 		for label := range topDirs {
 			_, err := client.Do("GET",
-				fmt.Sprintf("/repos/%s/labels/%s", ev.Repo.FullName, label), nil)
+				fmt.Sprintf("/repos/%s/labels/%s", ev.Repo.FullName, url.PathEscape(label)), nil)
 			if err == nil {
 				wanted = append(wanted, label)
 			}

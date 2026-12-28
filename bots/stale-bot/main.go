@@ -38,7 +38,12 @@ func envIntValidated(key string, fallback, min, max int) int {
 }
 
 type issue struct {
+	State string `json:"state"`
+	User  struct {
+		Type string `json:"type"`
+	} `json:"user"`
 	Number    int       `json:"number"`
+	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Draft     bool      `json:"draft"`
 	Labels    []struct {
@@ -51,7 +56,7 @@ type issue struct {
 
 func hasLabel(i issue, name string) bool {
 	for _, l := range i.Labels {
-		if l.Name == name {
+		if strings.EqualFold(l.Name, name) {
 			return true
 		}
 	}
@@ -65,28 +70,32 @@ func hasLabel(i issue, name string) bool {
 // across repositories must never apply repo A's close timer to repo B's
 // same-numbered issue (#139)
 type state struct {
-	mu     sync.Mutex
-	Marked map[string]time.Time `json:"marked"`
-	path   string
-	repo   string
+	mu          sync.Mutex
+	Marked      map[string]time.Time `json:"marked"`
+	WarningOnly map[string]bool
+	path        string
+	repo        string
 }
 
 func (s *state) key(number int) string { return s.repo + "#" + fmt.Sprint(number) }
 
 func loadState(path, repo string) *state {
-	s := &state{Marked: map[string]time.Time{}, path: path, repo: repo}
+	s := &state{Marked: map[string]time.Time{}, WarningOnly: map[string]bool{}, path: path, repo: repo}
 	if data, err := os.ReadFile(path); err == nil {
 		var raw map[string]string
 		if json.Unmarshal(data, &raw) == nil {
 			for k, v := range raw {
-				var num int
-				if _, err := fmt.Sscanf(k, "%d", &num); err == nil {
+				if num, err := strconv.Atoi(k); err == nil && num > 0 {
 					// legacy unscoped key — belongs to the repo this state
 					// file was always written for
 					k = repo + "#" + k
 				}
-				if t, err := time.Parse(time.RFC3339, v); err == nil {
+				stamp, warningOnly := strings.CutPrefix(v, "warning:")
+				if t, err := time.Parse(time.RFC3339, stamp); err == nil && !t.IsZero() {
 					s.Marked[k] = t
+					if warningOnly {
+						s.WarningOnly[k] = true
+					}
 				}
 			}
 		}
@@ -98,23 +107,33 @@ func (s *state) save() {
 	raw := map[string]string{}
 	for k, t := range s.Marked {
 		raw[k] = t.UTC().Format(time.RFC3339)
+		if s.WarningOnly[k] {
+			raw[k] = "warning:" + raw[k]
+		}
 	}
 	if data, err := json.Marshal(raw); err == nil {
-		os.WriteFile(s.path, data, 0o600)
+		if err := ghbot.SaveState(s.path, data); err != nil {
+			ghbot.ReportFailure("save stale timers: %v", err)
+		}
 	}
 }
 
 type options struct {
 	exemptLabels    map[string]bool
+	exemptPrefixes  []string
 	exemptAssigned  bool
 	exemptMilestone bool
 	exemptDraftPRs  bool
+	exemptBots      bool
+	exemptPRs       bool
 	dryRun          bool
 }
 
 func loadOptions() options {
 	o := options{
 		exemptLabels:    map[string]bool{},
+		exemptBots:      os.Getenv("EXEMPT_BOTS") == "true",
+		exemptPRs:       os.Getenv("EXEMPT_PRS") == "true",
 		exemptAssigned:  os.Getenv("EXEMPT_ASSIGNED") == "true",
 		exemptMilestone: os.Getenv("EXEMPT_MILESTONE") == "true",
 		exemptDraftPRs:  os.Getenv("EXEMPT_DRAFT_PRS") != "false", // drafts exempt by default
@@ -122,11 +141,43 @@ func loadOptions() options {
 	}
 	for _, l := range strings.Split(os.Getenv("EXEMPT_LABELS"), ",") {
 		if l = strings.TrimSpace(l); l != "" {
-			o.exemptLabels[l] = true
+			o.exemptLabels[strings.ToLower(l)] = true
 		}
 	}
 	o.exemptLabels["pinned"] = true // pinned is always exempt
+	for _, prefix := range strings.Split(os.Getenv("EXEMPT_TITLE_PREFIXES"), ",") {
+		if prefix = strings.TrimSpace(prefix); prefix != "" {
+			o.exemptPrefixes = append(o.exemptPrefixes, strings.ToLower(prefix))
+		}
+	}
 	return o
+}
+
+func (opts options) exempt(i issue) bool {
+	exempt := false
+	title := strings.ToLower(strings.TrimSpace(i.Title))
+	for _, prefix := range opts.exemptPrefixes {
+		if strings.HasPrefix(title, prefix) {
+			exempt = true
+			break
+		}
+	}
+	for _, l := range i.Labels {
+		if opts.exemptLabels[strings.ToLower(l.Name)] {
+			exempt = true
+		}
+	}
+	if opts.exemptAssigned && len(i.Assignees) > 0 {
+		exempt = true
+	}
+	if opts.exemptMilestone && i.Milestone != nil {
+		exempt = true
+	}
+	if opts.exemptDraftPRs && i.PullRequest != nil && i.Draft {
+		exempt = true
+	}
+
+	return exempt || (opts.exemptBots && i.User.Type == "Bot") || (opts.exemptPRs && i.PullRequest != nil)
 }
 
 func sweep(client *ghbot.Client, repo string, st *state, staleDays, closeDays int, opts options) {
@@ -138,77 +189,120 @@ func sweep(client *ghbot.Client, repo string, st *state, staleDays, closeDays in
 
 	now := time.Now()
 	staleCutoff := now.Add(-time.Duration(staleDays) * 24 * time.Hour)
+	take := ghbot.ItemBudget()
 
 	st.mu.Lock()
 	defer st.mu.Unlock()
+	if closeDays == 0 && !opts.dryRun {
+		// Switching to reminders only cancels all close timers, including items
+		// beyond this run's budget. Preserve timestamps for activity detection.
+		changed := false
+		for key := range st.Marked {
+			if strings.HasPrefix(key, repo+"#") && !st.WarningOnly[key] {
+				changed = true
+				st.WarningOnly[key] = true
+			}
+		}
+		if changed {
+			st.save()
+		}
+	}
 
 	for _, raw := range items {
 		var i issue
-		if json.Unmarshal(raw, &i) != nil {
+		if json.Unmarshal(raw, &i) != nil || i.Number <= 0 {
 			continue
 		}
 		kind := "issue"
 		if i.PullRequest != nil {
 			kind = "pull request"
 		}
-		exempt := false
-		for _, l := range i.Labels {
-			if opts.exemptLabels[l.Name] {
-				exempt = true
-			}
-		}
-		if opts.exemptAssigned && len(i.Assignees) > 0 {
-			exempt = true
-		}
-		if opts.exemptMilestone && i.Milestone != nil {
-			exempt = true
-		}
-		if opts.exemptDraftPRs && i.PullRequest != nil && i.Draft {
-			exempt = true
-		}
+		exempt := opts.exempt(i)
 
-		markedAt, isMarked := st.Marked[st.key(i.Number)]
+		key := st.key(i.Number)
+		markedAt, isMarked := st.Marked[key]
+		stale := hasLabel(i, "stale")
 
 		if isMarked {
-			// policy may have changed since marking — a newly configured
-			// exemption must protect already-marked items, not just future
-			// ones (#121)
-			if exempt {
+			// Manual label removal and new exemptions cancel an existing timer.
+			// The warning was recorded only after GitHub accepted it.
+			if exempt || !stale || i.UpdatedAt.After(markedAt) {
+				if stale && !take() {
+					return
+				}
 				if opts.dryRun {
-					log.Printf("[dry-run] would un-stale %s #%d (now exempt)", kind, i.Number)
+					log.Printf("[dry-run] would cancel stale timer for %s #%d", kind, i.Number)
 					continue
 				}
-				client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/stale", repo, i.Number), nil)
-				delete(st.Marked, st.key(i.Number))
+				if stale {
+					if _, err := client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/stale", repo, i.Number), nil); err != nil {
+						log.Printf("remove stale from #%d: %v", i.Number, err)
+						continue
+					}
+				}
+				delete(st.Marked, key)
+				delete(st.WarningOnly, key)
 				st.save()
-				log.Printf("un-staled %s #%d (newly exempt)", kind, i.Number)
+				log.Printf("canceled stale timer for %s #%d", kind, i.Number)
 				continue
 			}
-			// genuine activity since we marked it? markedAt is recorded after
-			// the marking comment completes, so only a few seconds of slack
-			// are needed — a human reply 90 seconds later is real activity
-			// and must reset the clock (#121)
-			if i.UpdatedAt.After(markedAt.Add(5 * time.Second)) {
-				if opts.dryRun {
-					log.Printf("[dry-run] would un-stale %s #%d", kind, i.Number)
+			if closeDays == 0 {
+				continue
+			}
+			if st.WarningOnly[key] {
+				// An old informational comment is never consent for closure. Issue
+				// a fresh warning and allow a full grace period when policy changes.
+				if i.UpdatedAt.IsZero() || !i.UpdatedAt.Before(staleCutoff) {
 					continue
 				}
-				client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/stale", repo, i.Number), nil)
-				delete(st.Marked, st.key(i.Number))
+				if !take() {
+					return
+				}
+				if opts.dryRun {
+					log.Printf("[dry-run] would start a new grace period for #%d", i.Number)
+					continue
+				}
+				if err := client.Comment(repo, i.Number, warning(kind, staleDays, closeDays)); err != nil {
+					continue
+				}
+				delete(st.WarningOnly, key)
+				st.Marked[key] = time.Now()
 				st.save()
-				log.Printf("un-staled %s #%d (activity)", kind, i.Number)
 				continue
 			}
 			if now.Sub(markedAt) >= time.Duration(closeDays)*24*time.Hour {
+				// A sweep can take minutes. Re-read the individual item before closing
+				// to catch a new reply, assignment or label since pagination started.
+				path := fmt.Sprintf("/repos/%s/issues/%d", repo, i.Number)
+				data, err := client.Do("GET", path, nil)
+				if err != nil {
+					log.Printf("refresh before closing #%d: %v", i.Number, err)
+					continue
+				}
+				var fresh issue
+				if json.Unmarshal(data, &fresh) != nil || fresh.Number != i.Number || fresh.State != "open" || fresh.UpdatedAt.IsZero() ||
+					fresh.UpdatedAt.After(markedAt) || !hasLabel(fresh, "stale") || opts.exempt(fresh) || (fresh.PullRequest != nil) != (i.PullRequest != nil) {
+					log.Printf("skip #%d: changed or incomplete before closing", i.Number)
+					continue
+				}
+				if !take() {
+					return
+				}
+				if fresh.PullRequest != nil {
+					path = fmt.Sprintf("/repos/%s/pulls/%d", repo, i.Number)
+				}
 				if opts.dryRun {
 					log.Printf("[dry-run] would close %s #%d", kind, i.Number)
 					continue
 				}
-				client.Comment(repo, i.Number,
-					"Closing due to inactivity. Happy to reopen if there's interest — just comment.")
-				client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, i.Number),
-					map[string]string{"state": "closed"})
-				delete(st.Marked, st.key(i.Number))
+				if _, err := client.DoOnce("PATCH", path,
+					map[string]string{"state": "closed"}); err != nil {
+					log.Printf("close %s #%d: %v", kind, i.Number, err)
+					continue
+				}
+				client.Comment(repo, i.Number, "Closed due to inactivity. Comment if this still needs attention.")
+				delete(st.Marked, key)
+				delete(st.WarningOnly, key)
 				st.save()
 				log.Printf("closed %s #%d", kind, i.Number)
 				ghbot.Notify("stale-bot", fmt.Sprintf("closed stale issue #%d in %s", i.Number, repo))
@@ -222,30 +316,52 @@ func sweep(client *ghbot.Client, repo string, st *state, staleDays, closeDays in
 
 		// not marked — is it inactive long enough? (client-side filter; the
 		// API `since` param selects *recently updated* items, the opposite)
-		if hasLabel(i, "stale") {
-			// labeled stale externally — adopt it into state
-			st.Marked[st.key(i.Number)] = i.UpdatedAt
-			st.save()
+		if stale {
+			// A label from another bot or a lost state file is not proof that
+			// we posted a warning. Never infer a close deadline from it.
+			log.Printf("skip %s #%d: stale label without a recorded warning", kind, i.Number)
 			continue
 		}
-		if i.UpdatedAt.Before(staleCutoff) {
+		if !i.UpdatedAt.IsZero() && i.UpdatedAt.Before(staleCutoff) {
+			if !take() {
+				return
+			}
 			if opts.dryRun {
 				log.Printf("[dry-run] would mark %s #%d stale", kind, i.Number)
 				continue
 			}
-			client.EnsureLabel(repo, "stale", "ededed", "Inactive — will close without activity")
-			client.AddLabels(repo, i.Number, []string{"stale"})
-			client.Comment(repo, i.Number, fmt.Sprintf(
-				"This %s has been inactive for over %d days and is now marked stale. "+
-					"It will close in %d days unless there's new activity — any comment resets the clock.",
-				kind, staleDays, closeDays))
+			if err := client.PrepareLabel(repo, "stale", "ededed", "Inactive work awaiting review"); err != nil {
+				log.Printf("prepare stale label: %v", err)
+				return
+			}
+			if err := client.AddLabels(repo, i.Number, []string{"stale"}); err != nil {
+				log.Printf("mark stale #%d: %v", i.Number, err)
+				continue
+			}
+			if err := client.Comment(repo, i.Number, warning(kind, staleDays, closeDays)); err != nil {
+				log.Printf("warn on #%d: %v", i.Number, err)
+				// Do not start a close timer without the promised warning.
+				client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/stale", repo, i.Number), nil)
+				continue
+			}
 			// record the mark only after the comment lands — everything after
 			// this timestamp is genuinely new activity, no guessing window
-			st.Marked[st.key(i.Number)] = time.Now()
+			st.Marked[key] = time.Now()
+			if closeDays == 0 {
+				st.WarningOnly[key] = true
+			}
 			st.save()
 			log.Printf("marked %s #%d stale", kind, i.Number)
 		}
 	}
+}
+
+func warning(kind string, idle, closeDays int) string {
+	text := fmt.Sprintf("This %s has been inactive for over %d days and is now marked stale. ", kind, idle)
+	if closeDays == 0 {
+		return text + "This is a reminder only. It will stay open."
+	}
+	return text + fmt.Sprintf("It will close in %d days unless there is new activity. A comment resets the clock.", closeDays)
 }
 
 func main() {
@@ -260,7 +376,7 @@ func main() {
 		log.Fatal("REPO (owner/name) env var is required")
 	}
 	staleDays := envIntValidated("STALE_DAYS", 30, 1, 365)
-	closeDays := envIntValidated("CLOSE_AFTER_DAYS", 7, 1, 90)
+	closeDays := envIntValidated("CLOSE_AFTER_DAYS", 7, 0, 90)
 	intervalHours := envIntValidated("SWEEP_INTERVAL_HOURS", 12, 1, 168)
 	opts := loadOptions()
 	if opts.dryRun {
@@ -273,8 +389,7 @@ func main() {
 	st := loadState(statePath, repo)
 
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
-		log.Printf("sweeping %s once (actions mode)", repo)
-		sweep(client, repo, st, staleDays, closeDays, opts)
+		ghbot.RunOnce("stale-bot", func() { sweep(client, repo, st, staleDays, closeDays, opts) })
 		return
 	}
 

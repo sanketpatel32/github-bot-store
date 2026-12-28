@@ -14,7 +14,8 @@ import (
 )
 
 func sweep(client *ghbot.Client, repo string, graceHours int) {
-	client.EnsureLabel(repo, "needs-triage", "d29922", "Issue awaiting maintainer triage")
+	prepared := false
+	take := ghbot.ItemBudget()
 	items, err := client.GetAll(fmt.Sprintf("/repos/%s/issues?state=open", repo))
 	if err != nil {
 		log.Printf("list issues: %v", err)
@@ -32,7 +33,7 @@ func sweep(client *ghbot.Client, repo string, graceHours int) {
 			Milestone any        `json:"milestone"`
 			PR        any        `json:"pull_request"`
 		}
-		if json.Unmarshal(raw, &issue) != nil || issue.PR != nil {
+		if json.Unmarshal(raw, &issue) != nil || issue.PR != nil || issue.CreatedAt.IsZero() || issue.Number < 1 {
 			continue
 		}
 		if now.Sub(issue.CreatedAt) < time.Duration(graceHours)*time.Hour {
@@ -51,6 +52,9 @@ func sweep(client *ghbot.Client, repo string, graceHours int) {
 		if triaged {
 			// clean up stale marker if someone triaged manually
 			if alreadyMarked {
+				if !take() {
+					return
+				}
 				client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/needs-triage", repo, issue.Number), nil)
 				log.Printf("issue #%d: triaged — removed needs-triage", issue.Number)
 			}
@@ -58,6 +62,16 @@ func sweep(client *ghbot.Client, repo string, graceHours int) {
 		}
 		if alreadyMarked {
 			continue
+		}
+		if !take() {
+			return
+		}
+		if !prepared {
+			if err := client.PrepareLabel(repo, "needs-triage", "d29922", "Issue awaiting maintainer triage"); err != nil {
+				log.Printf("prepare triage label: %v", err)
+				return
+			}
+			prepared = true
 		}
 		if err := client.AddLabels(repo, issue.Number, []string{"needs-triage"}); err != nil {
 			log.Printf("label #%d: %v", issue.Number, err)

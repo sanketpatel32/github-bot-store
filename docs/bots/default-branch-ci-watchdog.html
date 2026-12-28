@@ -1,62 +1,46 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>default-branch-ci-watchdog — github-bot-store</title>
-<meta name="description" content="Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run.">
-<meta property="og:title" content="default-branch-ci-watchdog — a tiny self-hosted GitHub bot">
-<meta property="og:description" content="Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run.">
+<title>Default branch CI alerts · Repo Triage</title>
+<meta name="description" content="Opens one issue for a failing push workflow and closes it when the workflow passes again.">
+<meta property="og:title" content="Default branch CI alerts · Repo Triage">
+<meta property="og:description" content="Opens one issue for a failing push workflow and closes it when the workflow passes again.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/default-branch-ci-watchdog.html">
-<meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#0b111b">
 <link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/default-branch-ci-watchdog.html">
-<link rel="stylesheet" href="../site.css?v=workbench">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../site.css">
+<script src="../theme.js"></script>
 </head>
 <body>
-<nav class="site-nav" aria-label="Site navigation">
-  <div class="container">
-    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">&gt;_</span> GitHub Bot Store</a>
-    <div class="navlinks">
-      <a class="gh-btn" href="https://github.com/sanketpatel32/github-bot-store">GitHub</a>
-    </div>
+<a class="skip-link" href="#details">Skip to bot details</a>
+<header class="site-nav">
+  <nav class="container" aria-label="Main">
+    <a class="brand" href="../index.html"><img src="../mark.svg" alt="" width="30" height="30">Repo Triage</a>
+    <a class="nav-end" href="../index.html#gallery">Bot library</a>
+  </nav>
+</header>
+<main id="details" class="container detail">
+  <a href="../index.html#gallery">← All bots</a>
+  <p class="eyebrow">Releases &amp; CI</p>
+  <h1>Default branch CI alerts</h1>
+  <p class="intro">Opens one issue for a failing push workflow and closes it when the workflow passes again.</p>
+  <div class="actions">
+    <a class="btn primary" href="../index.html#setup/default-branch-ci-watchdog">Configure bot</a>
+    <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/default-branch-ci-watchdog">Source and README ↗</a>
   </div>
-</nav>
-<main class="container detail">
-  <a class="detail-back" href="../#gallery">← Back to bot catalog</a>
-  <header class="detail-hero">
-    <div class="badge" aria-hidden="true">🛠️</div>
-    <p class="botname">default-branch-ci-watchdog</p>
-    <h1>Alerts you when the main branch breaks</h1>
-    <p>Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run.</p>
-    <div class="cta-row">
-      <a class="btn primary" href="../#setup/default-branch-ci-watchdog">Set up this bot <span aria-hidden="true">↗</span></a>
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/default-branch-ci-watchdog">Source and README</a>
-    </div>
-  </header>
   <dl>
-    <div><dt>Schedule</dt><dd>Checks default-branch push runs every hour</dd></div>
-    <div><dt>Permissions</dt><dd><code>actions: read, issues: write</code></dd></div>
-    <div><dt>Port</dt><dd><code>8133</code></dd></div>
+    <div><dt>Schedule</dt><dd>Hourly</dd></div>
+    <div><dt>Token permissions</dt><dd><code>actions: read, issues: write</code></dd></div>
+    <div><dt>Self-hosted port</dt><dd><code>8133</code></dd></div>
   </dl>
-  <section class="detail-section">
-    <h2>Behavior</h2>
-    <ul><li>Set CI_WORKFLOW to the workflow filename, such as ci.yml</li><li>Keeps one open alert per workflow and skips canceled runs</li><li>GitHub Actions builds from a reviewed source commit</li></ul>
-  </section>
-  <section class="detail-section">
-    <h2>Self-hosting</h2>
-    <p>Build this bot from source with Go. The deployment guide covers credentials and first-run checks.</p>
-    <div class="cta-row">
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">Deployment guide</a>
-    </div>
-  </section>
+  <h2>Before you enable it</h2>
+  <ul><li>Set CI_WORKFLOW to the filename or numeric ID of a workflow that runs on pushes.</li><li>The watchdog keeps one open alert per workflow and skips canceled runs.</li></ul>
+  <h2>Self-hosting</h2>
+  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
+  <a class="btn" href="../index.html#generator?bot=default-branch-ci-watchdog&amp;mode=binary">Set up on a server</a>
 </main>
-<footer>
-  <div class="container footer-inner">
-    <span>GitHub Bot Store · MIT licensed</span>
-    <a href="https://github.com/sanketpatel32/github-bot-store">Source on GitHub</a>
-  </div>
-</footer>
 </body>
 </html>

@@ -1,63 +1,46 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>auto-merger — github-bot-store</title>
-<meta name="description" content="Merges pull requests automatically once they&#39;re approved and all checks pass. No more sitting around waiting to click the green button.">
-<meta property="og:title" content="auto-merger — a tiny self-hosted GitHub bot">
-<meta property="og:description" content="Merges pull requests automatically once they&#39;re approved and all checks pass. No more sitting around waiting to click the green button.">
+<title>Label-based auto-merge · Repo Triage</title>
+<meta name="description" content="Merges a labeled PR at the verified commit after its checks pass. Enforce approvals through branch protection.">
+<meta property="og:title" content="Label-based auto-merge · Repo Triage">
+<meta property="og:description" content="Merges a labeled PR at the verified commit after its checks pass. Enforce approvals through branch protection.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/auto-merger.html">
-<meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#0b111b">
 <link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/auto-merger.html">
-<link rel="stylesheet" href="../site.css?v=workbench">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../site.css">
+<script src="../theme.js"></script>
 </head>
 <body>
-<nav class="site-nav" aria-label="Site navigation">
-  <div class="container">
-    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">&gt;_</span> GitHub Bot Store</a>
-    <div class="navlinks">
-      <a class="gh-btn" href="https://github.com/sanketpatel32/github-bot-store">GitHub</a>
-    </div>
+<a class="skip-link" href="#details">Skip to bot details</a>
+<header class="site-nav">
+  <nav class="container" aria-label="Main">
+    <a class="brand" href="../index.html"><img src="../mark.svg" alt="" width="30" height="30">Repo Triage</a>
+    <a class="nav-end" href="../index.html#gallery">Bot library</a>
+  </nav>
+</header>
+<main id="details" class="container detail">
+  <a href="../index.html#gallery">← All bots</a>
+  <p class="eyebrow">Pull requests</p>
+  <h1>Label-based auto-merge</h1>
+  <p class="intro">Merges a labeled PR at the verified commit after its checks pass. Enforce approvals through branch protection.</p>
+  <div class="actions">
+    <a class="btn primary" href="../index.html#setup/auto-merger">Configure bot</a>
+    <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/auto-merger">Source and README ↗</a>
   </div>
-</nav>
-<main class="container detail">
-  <a class="detail-back" href="../#gallery">← Back to bot catalog</a>
-  <header class="detail-hero">
-    <div class="badge" aria-hidden="true">🚀</div>
-    <p class="botname">auto-merger</p>
-    <h1>Merges when everything passes</h1>
-    <p>Merges pull requests automatically once they&#39;re approved and all checks pass. No more sitting around waiting to click the green button.</p>
-    <div class="cta-row">
-      <a class="btn primary" href="../#setup/auto-merger">Set up this bot <span aria-hidden="true">↗</span></a>
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/auto-merger">Source and README</a>
-    </div>
-  </header>
   <dl>
-    <div><dt>Events</dt><dd>Pull requests, Check runs, Check suites, Status</dd></div>
-    <div><dt>Permissions</dt><dd><code>pull-requests: write, contents: write</code></dd></div>
-    <div><dt>Port</dt><dd><code>8110</code></dd></div>
+    <div><dt>Events</dt><dd>Workflow runs, Pull requests, Check runs, Check suites, Status</dd></div>
+    <div><dt>Token permissions</dt><dd><code>pull-requests: read, checks: read, contents: write, statuses: read, actions: read</code></dd></div>
+    <div><dt>Self-hosted port</dt><dd><code>8110</code></dd></div>
   </dl>
-  <section class="detail-section">
-    <h2>Behavior</h2>
-    <ul><li>Repos without CI count as green</li><li>Create the automerge label first</li></ul>
-  </section>
-  <section class="detail-section">
-    <h2>Self-hosting</h2>
-    <p>Linux binaries are available for amd64 and arm64 with checksums.</p>
-    <div class="cta-row">
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/releases/latest">Download binaries</a>
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">Deployment guide</a>
-    </div>
-  </section>
+  <h2>Before you enable it</h2>
+  <ul><li>In Actions, only a successful run of the named PR workflow qualifies. Protect the branch with required reviews and checks.</li><li>Self-hosted setups without CI_WORKFLOW_NAME allow commits with no checks. The default merge method is squash.</li></ul>
+  <h2>Self-hosting</h2>
+  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
+  <a class="btn" href="../index.html#generator?bot=auto-merger&amp;mode=binary">Set up on a server</a>
 </main>
-<footer>
-  <div class="container footer-inner">
-    <span>GitHub Bot Store · MIT licensed</span>
-    <a href="https://github.com/sanketpatel32/github-bot-store">Source on GitHub</a>
-  </div>
-</footer>
 </body>
 </html>

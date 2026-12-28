@@ -6,8 +6,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
-	"log"
 	"os"
 	"regexp"
 	"strings"
@@ -137,7 +135,7 @@ func main() {
 			missing, empty := validate(body, required, optional)
 			if len(missing) == 0 && len(empty) == 0 {
 				// all good — resolve any prior feedback comment
-				resolveComment(client, ev.Repo.FullName, ev.Number)
+				client.ManageComment(ev.Repo.FullName, ev.Number, marker, marker+"\n✅ All required sections are populated.", false)
 				return
 			}
 			var parts []string
@@ -150,8 +148,7 @@ func main() {
 			feedback = "Your PR description needs a bit more detail — " + strings.Join(parts, "; ") +
 				". Even a one-liner per section helps reviewers move faster."
 		}
-		upsertComment(client, ev.Repo.FullName, ev.Number, feedback)
-		log.Printf("PR #%d feedback updated", ev.Number)
+		client.ManageComment(ev.Repo.FullName, ev.Number, marker, marker+"\n"+feedback, true)
 	})
 }
 
@@ -167,50 +164,4 @@ func splitEnv(key, fallback string) []string {
 		}
 	}
 	return out
-}
-
-// upsertComment edits the bot's existing feedback comment or posts a new one.
-func upsertComment(client *ghbot.Client, repo string, number int, feedback string) {
-	body := marker + "\n" + feedback
-	id := findComment(client, repo, number)
-	if id != 0 {
-		if _, err := client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, id),
-			map[string]string{"body": body}); err == nil {
-			return
-		}
-	}
-	if err := client.Comment(repo, number, body); err != nil {
-		log.Printf("comment: %v", err)
-	}
-}
-
-// resolveComment marks the feedback resolved when everything is fixed.
-func resolveComment(client *ghbot.Client, repo string, number int) {
-	id := findComment(client, repo, number)
-	if id == 0 {
-		return
-	}
-	client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, id),
-		map[string]string{"body": marker + "\n✅ All required sections are populated — thanks for updating!"})
-}
-
-func findComment(client *ghbot.Client, repo string, number int) int64 {
-	body, err := client.Do("GET",
-		fmt.Sprintf("/repos/%s/issues/%d/comments?per_page=100", repo, number), nil)
-	if err != nil {
-		return 0
-	}
-	var comments []struct {
-		ID   int64  `json:"id"`
-		Body string `json:"body"`
-	}
-	if json.Unmarshal(body, &comments) != nil {
-		return 0
-	}
-	for _, c := range comments {
-		if strings.Contains(c.Body, marker) {
-			return c.ID
-		}
-	}
-	return 0
 }

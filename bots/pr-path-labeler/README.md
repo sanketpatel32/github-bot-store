@@ -6,4 +6,4 @@ Labels PRs by touched directories — uses explicit `path-labels.json` mappings 
 |---|---|---|
 | `PORT` | 8121 | webhook port |
 
-Events: pull_request · Permissions: pulls: read, issues: write
+Events: pull_request · Permissions: pull-requests: write

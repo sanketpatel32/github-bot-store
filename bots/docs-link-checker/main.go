@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -124,6 +125,14 @@ func sweep(gh *ghbot.Client, repo, branch string) {
 		}
 	}
 	wg.Wait()
+	// Concurrent responses must not reorder the report and trigger a needless edit.
+	slices.SortFunc(results, func(a, b broken) int {
+		if a.file == b.file {
+			return strings.Compare(a.url, b.url)
+		}
+		return strings.Compare(a.file, b.file)
+	})
+	results = slices.Compact(results)
 
 	title := fmt.Sprintf("Docs link check: %d broken links", len(results))
 	var sb strings.Builder
@@ -132,49 +141,16 @@ func sweep(gh *ghbot.Client, repo, branch string) {
 		sb.WriteString("✅ All links in markdown files resolve.\n")
 	} else {
 		sb.WriteString("**Broken links found:**\n\n")
-		seen := map[string]bool{}
 		for _, b := range results {
-			key := b.file + b.url
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
 			fmt.Fprintf(&sb, "- `%s` → %s\n", b.file, b.url)
 		}
 		sb.WriteString("\n_This issue updates itself on each run._")
 	}
 	fmt.Println(sb.String())
 
-	// upsert managed issue (only when broken links exist; close when clean)
-	search, err := gh.Do("GET", fmt.Sprintf(
-		"/search/issues?q=repo:%s+type:issue+state:open+in:body+%s&per_page=1", repo, marker), nil)
-	existing := 0
-	if err == nil {
-		var result struct {
-			Items []struct {
-				Number int `json:"number"`
-			} `json:"items"`
-		}
-		if json.Unmarshal(search, &result) == nil && len(result.Items) > 0 {
-			existing = result.Items[0].Number
-		}
+	if err := gh.TrackIssue(repo, "documentation", title, sb.String(), len(results) == 0); err != nil {
+		log.Printf("update tracking issue: %v", err)
 	}
-	if len(results) == 0 {
-		if existing != 0 {
-			gh.Comment(repo, existing, "All links fixed — closing.")
-			gh.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, existing),
-				map[string]string{"state": "closed"})
-		}
-		return
-	}
-	if existing != 0 {
-		gh.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, existing),
-			map[string]string{"title": title, "body": sb.String()})
-	} else {
-		gh.Do("POST", fmt.Sprintf("/repos/%s/issues", repo),
-			map[string]any{"title": title, "body": sb.String(), "labels": []string{"documentation"}})
-	}
-	log.Printf("scan complete: %d broken links", len(results))
 }
 
 func main() {

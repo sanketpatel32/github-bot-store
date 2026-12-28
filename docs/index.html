@@ -1,778 +1,143 @@
-<!DOCTYPE html>
-<html lang="en" data-type="software">
+<!doctype html>
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta property="og:title" content="GitHub Bot Store — Repository automation">
-<meta name="description" content="Try open-source GitHub bots for pull requests, issues, and CI. Pick a bot and copy its setup.">
-<meta property="og:description" content="Try open-source GitHub bots for pull requests, issues, and CI. Pick a bot and copy its setup.">
-<meta name="site-kind" content="software">
-<meta name="page-type" content="software">
-<meta name="theme-color" content="#0b111b">
-<title>GitHub Bot Store — Repository automation</title>
-<link rel="stylesheet" href="site.css?v=setup-preview">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Check a GitHub repository for unattended issues, aging pull requests and failing CI. See the evidence and decide what to automate.">
+<meta property="og:title" content="Repo Triage · GitHub Bot Store">
+<meta property="og:description" content="A read-only GitHub repository check with links to affected work and specific fixes.">
+<title>Repo Triage · GitHub Bot Store</title>
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="site.css">
+<script defer src="check.js"></script>
+<script defer src="catalog.js"></script>
+<script defer src="setup.js"></script>
+<script defer src="kit.js"></script>
+<script defer src="app.js"></script>
 </head>
 <body>
-<a class="skip-link" href="#search">Skip to bot search</a>
-<nav class="site-nav" aria-label="Site navigation">
-  <div class="container">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">&gt;_</span> GitHub Bot Store</a>
-    <div class="navlinks">
-      <a href="#gallery">Browse bots</a>
-      <a href="#demo">Try a bot</a>
-      <a class="gh-btn" href="https://github.com/sanketpatel32/github-bot-store"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> GitHub</a>
+<a class="skip-link" href="#main">Skip to content</a>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-github" viewBox="0 0 16 16" stroke="none" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="m5 19 14-14M6 5h13v13"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-1h7"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5 8.9 8.9 0 1 0 20.5 14Z"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M3 12h18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 0 1 14-4l2 2V3m0 5h-5M20 14a8.2 8.2 0 0 1-14 4l-2-2v5m0-5h5"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+  <symbol id="i-pr" viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2.5"/><circle cx="6" cy="18.5" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M6 8v8m12 0v-6a4 4 0 0 0-4-4h-2m3-3-3 3 3 3"/></symbol>
+  <symbol id="i-issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5Z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v6l4 2"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15V3m12 6c0 7-12 1-12 8"/></symbol>
+  <symbol id="i-repo" viewBox="0 0 24 24"><path d="M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12m-1-4v4M9 7h5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.5a2 2 0 0 1 3.4 0l8.2 14a1.75 1.75 0 0 1-1.5 2.5H3.6a1.75 1.75 0 0 1-1.5-2.5ZM12 9v4m0 4h.01"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 3h3v4M2 12v3m20-3v3m-13-3v3m6-3v3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 4v6q0 6-8 10-8-4-8-10V6Zm-3.5 9.5 2.5 2.5 5-5"/></symbol>
+</svg>
+<header class="site-nav">
+  <nav class="container" aria-label="Main">
+    <a class="brand" href="#check"><img src="mark.svg" alt="" width="32" height="32">Repo Triage</a>
+    <div class="nav-views">
+      <a href="#check" id="report-link" aria-current="page"><span class="wide">Repository check</span><span class="narrow">Check repo</span></a>
+      <a href="#gallery" id="bots-link">Bot library</a>
     </div>
-  </div>
-</nav>
-
-<header class="landing">
-  <div class="container landing-inner">
-    <div class="landing-copy">
-      <h1 data-enter>Catch broken <span>CI on main.</span></h1>
-      <p class="landing-summary">The watchdog opens a GitHub issue when your default branch fails CI. It links the failed run and closes the issue when CI recovers.</p>
-      <div class="cta-row">
-        <a class="btn landing-primary" href="#gallery">Find a bot <span class="arrow" aria-hidden="true">↓</span></a>
-      </div>
-      <p class="landing-kicker">Add a workflow to your repo. GitHub Actions runs the bot on an event or schedule.</p>
+    <div class="nav-tools nav-end">
+      <a href="https://github.com/sanketpatel32/github-bot-store" aria-label="GitHub source"><svg aria-hidden="true" class="icon"><use href="#i-github"/></svg> <span>GitHub</span><svg aria-hidden="true" class="icon"><use href="#i-out"/></svg></a>
+      <button id="theme" class="icon-btn" type="button" aria-label="Switch color theme"><svg aria-hidden="true" class="icon"><use href="#i-moon"/></svg></button>
     </div>
-    <section class="landing-stage" id="demo" aria-labelledby="demo-title">
-      <div class="demo-wrap" data-moment="bot-example">
-        <div class="demo-bar">
-          <h2 id="demo-title">Bot sandbox</h2>
-          <span class="demo-kind">Example run</span>
-        </div>
-        <div class="demo-choices" role="group" aria-label="Example to try">
-          <button type="button" data-example="ci" aria-pressed="true">Broken CI</button>
-          <button type="button" data-example="issue" aria-pressed="false">Duplicate issue</button>
-          <button type="button" data-example="review" aria-pressed="false">Waiting review</button>
-        </div>
-        <div class="demo-story" aria-live="polite">
-          <div class="gh-issue">
-            <p class="ghi-num" id="example-event">Workflow run #91</p>
-            <p class="ghi-head" id="example-title">CI failed on the default branch</p>
-            <p class="ghi-body" id="example-detail">The test job failed after a push to main.</p>
-          </div>
-          <div class="demo-feed">
-            <span class="demoji" aria-hidden="true">↳</span>
-            <div>
-              <p class="demo-outcome"><span id="example-action">Opened an issue</span> <span class="dlabel" id="example-label">Links to run #91</span></p>
-              <p class="dbotname" id="example-bot">default-branch-ci-watchdog</p>
-            </div>
-          </div>
-        </div>
-        <div class="demo-footer">
-          <button class="btn" id="example-setup" type="button" aria-haspopup="dialog">Set up this bot <span aria-hidden="true">↗</span></button>
-        </div>
-      </div>
-    </section>
-  </div>
+  </nav>
 </header>
-
-<main class="container">
-  <section class="catalog" id="gallery" aria-labelledby="catalog-title">
-    <header class="browse-head">
-      <h2 class="section" id="catalog-title">What do you want to automate?</h2>
-    </header>
-    <div class="catalog-layout">
-      <div class="controls" role="search" aria-label="Bot catalog">
-        <div class="search-field">
-          <label for="search">Search bots</label>
-          <div class="search-wrap">
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-            <circle cx="8.5" cy="8.5" r="5.25"/><path d="m12.5 12.5 4 4"/>
-          </svg>
-            <input id="search" type="search" placeholder="Try “labels” or “CI”">
-          </div>
-        </div>
-        <details class="permission-options" id="permission-options">
-          <summary class="btn">More filters <span id="active-filter" hidden>1</span><span class="filter-arrow" aria-hidden="true">⌄</span></summary>
-          <div class="permission-choice">
-            <label for="permfilter">Workflow permissions</label>
-            <select id="permfilter">
-              <option value="">Any access</option>
-              <option value="issues: write">Edit issues</option>
-              <option value="pull-requests: read">Read pull requests</option>
-              <option value="statuses: write">Update commit statuses</option>
-              <option value="checks: read">Read check results</option>
-              <option value="contents">Access project files</option>
-            </select>
-          </div>
-        </details>
-      </div>
-      <div class="catalog-rail" hidden>
-        <h3 id="category-title">Bot jobs</h3>
-        <nav class="catnav" id="catnav" aria-labelledby="category-title"></nav>
-      </div>
-      <div class="catalog-results">
-        <div class="results-heading">
-          <p class="result-count" id="result-count" role="status"></p>
-          <button class="btn" id="catalog-toggle" type="button" aria-controls="sections" hidden>Show all bots</button>
-        </div>
-        <div id="sections"></div>
-        <div class="empty" id="empty" hidden>
-          <p>No bots match the current search and filters.</p>
-          <button class="btn" id="clear-filters" type="button">Clear filters</button>
-        </div>
-        <noscript><p class="sub"><a href="https://github.com/sanketpatel32/github-bot-store#bots">Browse the bots on GitHub</a>.</p></noscript>
+<main id="main" class="container">
+  <noscript><p class="notice">Enable JavaScript to check a repository in this browser, or use <code>node tools/check-repo.mjs owner/repo</code> from the <a href="https://github.com/sanketpatel32/github-bot-store">source project</a>.</p></noscript>
+  <section id="check" aria-labelledby="check-title">
+    <div class="headline">
+      <h1 id="check-title" tabindex="-1">Check a repository</h1>
+      <div class="actions">
+        <button class="text-btn" id="local" type="button" aria-haspopup="dialog"><svg aria-hidden="true" class="icon"><use href="#i-terminal"/></svg> Run locally</button>
+        <button class="text-btn" id="import" type="button"><svg aria-hidden="true" class="icon"><use href="#i-upload"/></svg> Import report</button>
+        <input type="file" id="upload" accept=".json,application/json" aria-label="Choose a Repo Triage report" hidden>
       </div>
     </div>
+    <form id="scan" aria-labelledby="check-title">
+      <label class="repo-input"><svg aria-hidden="true" class="icon"><use href="#i-github"/></svg><span class="sr-only">Public GitHub repository</span>
+        <input type="text" id="repository" name="repository" placeholder="owner/repo or URL" required maxlength="180" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="privacy scan-error">
+      </label>
+      <button type="submit" class="btn primary" id="scan-btn"><svg aria-hidden="true" class="icon"><use href="#i-scan"/></svg> <span>Scan<span class="wide"> repo</span></span></button>
+    </form>
+    <div class="scan-options">
+      <p id="privacy" class="hint"><svg aria-hidden="true" class="icon"><use href="#i-shield"/></svg> Read-only. Checks public issues, PRs, releases and Actions activity.</p>
+      <label class="audit-option"><input type="checkbox" id="workflows"> Inspect up to 12 workflow files</label>
+    </div>
+    <p id="scan-error" role="alert" class="error"></p>
+    <p id="scan-status" class="sr-only" role="status"></p>
+    <div id="recovery" class="actions" hidden>
+      <button id="local-retry" type="button" class="btn" aria-haspopup="dialog">Use local checker</button>
+      <button id="previous-report" type="button" class="text-btn">Show previous report</button>
+    </div>
+    <section id="report" aria-label="Repository report"></section>
   </section>
 
-  <details class="content-section" id="generator">
-    <summary>Setup generator</summary>
-    <div class="generator-panel">
-      <div class="generator-controls">
-        <label>Bot <select id="genbot"></select></label>
-        <label>Run with
-          <select id="genmode">
-            <option value="actions">GitHub Actions</option>
-            <option value="binary">Self-hosted executable</option>
-            <option value="docker">Docker Compose</option>
-          </select>
-        </label>
-        <button id="gencopy" class="btn primary" type="button">Copy setup</button>
-      </div>
-      <p class="copy-status" id="genstatus" role="status"></p>
-      <pre id="genout" tabindex="0" aria-label="Generated configuration"></pre>
-      <a class="generator-help" id="generator-help" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host" hidden>Self-hosting guide</a>
+  <section id="gallery" aria-labelledby="library-title" hidden>
+    <div class="headline">
+      <h1 id="library-title" tabindex="-1">Bot library</h1>
+      <p id="result-count" role="status"></p>
     </div>
-  </details>
+    <search aria-label="Filter bots">
+      <label class="repo-input"><svg aria-hidden="true" class="icon"><use href="#i-search"/></svg><span class="sr-only">Search bots</span>
+        <input id="search" name="search" type="search" placeholder="Search by task or bot name" autocapitalize="none" spellcheck="false">
+      </label>
+      <label><span class="sr-only">Category</span><select id="category" name="category"><option value="">All categories</option></select></label>
+      <label><span class="sr-only">Trigger</span><select id="trigger" name="trigger"><option value="">All triggers</option><option value="cron">Scheduled</option><option value="webhook">Event-driven</option></select></label>
+      <label><span class="sr-only">Workflow permission</span><select id="permfilter" name="permission"><option value="">All permissions</option></select></label>
+    </search>
+    <ul id="bots"></ul>
+    <div class="empty" id="no-matches" hidden><h2>No matching bots</h2><button class="btn" id="reset" type="button">Clear filters</button></div>
+  </section>
+  <noscript>Enable JavaScript to run a check or <a href="https://github.com/sanketpatel32/github-bot-store#bots">browse the bot library on GitHub</a>.</noscript>
 </main>
 
-<dialog id="modal" aria-labelledby="modal-title" closedby="any">
-  <div id="modal-content"></div>
-</dialog>
-
-<footer>
-  <div class="container footer-inner">
-    <span>GitHub Bot Store · MIT licensed</span>
-    <div class="footer-links">
-      <a id="how" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md">Deployment guide</a>
-      <a href="#generator">Setup generator</a>
-      <a href="https://github.com/sanketpatel32/github-bot-store">Source on GitHub</a>
-    </div>
+<dialog id="local-dialog" aria-labelledby="local-title" closedby="any">
+  <form class="dialog-head" method="dialog"><h1 id="local-title">Run locally</h1><button aria-label="Close instructions" class="icon-btn"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></form>
+  <div class="dialog-body">
+    <p>Use your GitHub CLI sign-in for private repositories or a higher request limit. The checker requires Node.js 22 or later and <code>gh</code>.</p>
+    <button type="button" class="btn" id="download-checker"><svg aria-hidden="true" class="icon"><use href="#i-download"/></svg> Download checker</button>
+    <p>Run this command from the folder containing <code>check-repo.mjs</code>.<span id="replace-repo"> Replace <code>owner/repo</code> with the repository name.</span></p>
+    <label class="audit-option"><input id="full-check" type="checkbox"> Expand coverage to 10,000 threads and 1,000 push runs</label>
+    <label class="audit-option"><input id="local-workflows" type="checkbox"> Inspect workflow files on the default branch</label>
+    <pre tabindex="0" role="region" aria-label="Local scan command"><code id="command"></code></pre>
+    <div class="actions"><button id="copy-command" type="button" class="btn"><svg aria-hidden="true" class="icon"><use href="#i-copy"/></svg> Copy command</button><span role="status"></span></div>
+    <p>Choose <strong>Import report</strong> to open the saved JSON here. Recheck the same repository to compare findings.</p>
+    <p class="hint">The file contains repository and issue titles. Keep private reports local. This page reads them in your browser.</p>
   </div>
-</footer>
-
-<script>
-const BOTS = [
-  { name: "pr-size-labeler", emoji: "📏", type: "webhook", port: 8101, accent: "#58a6ff",
-    desc: "When someone opens a pull request, this bot looks at how much code changed and sticks a size label on it — XS for tiny fixes, XL for monsters. Giant PRs are hard to review, so it gently nudges the author to split them.", category: "Pull requests", title: "Sizes up pull requests",
-    events: "Pull requests", perms: "pull-requests: write, issues: write",
-    notes: ["Creates the size/* labels automatically", "XL threshold is 800+ lines"],
-    ghEvents: ["pull_request"], actionsPerms: {"issues": "write", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "first-touch-welcomer", emoji: "👋", type: "webhook", port: 8102, accent: "#3fb950",
-    desc: "The first time someone opens an issue or pull request in your project, this bot posts a friendly welcome comment. New contributors feel noticed instead of shouting into the void.", category: "Issues", title: "Welcomes newcomers",
-    events: "Issues, Pull requests", perms: "issues: write, pull-requests: write",
-    notes: ["Skips owners, members, and collaborators", "First-timer detection via the search API"],
-    ghEvents: ["issues", "pull_request"], actionsPerms: {"issues": "write", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "stale-bot", emoji: "🥀", type: "cron", port: 8103, accent: "#d29922",
-    desc: "Hunts down issues and pull requests nobody has touched in 30 days, marks them as stale, and closes them a week later if nobody responds. Any comment resets the clock.", category: "Issues", title: "Closes forgotten issues",
-    events: "None — polls every 12h", perms: "issues: write",
-    notes: ["Requires REPO=owner/name env var", "STALE_DAYS and CLOSE_AFTER_DAYS configurable"],
-    ghEvents: ["schedule"], actionsPerms: {"contents": "read", "issues": "write", "pull-requests": "write"}, requiredEnv: ["REPO"] },
-  { name: "branch-sweeper", emoji: "🧹", type: "webhook", port: 8104, accent: "#39c5cf",
-    desc: "Deletes branches that were merged months ago and are just cluttering up the branch list. It double-checks before deleting anything, and never touches protected branches.", category: "Repository hygiene", title: "Deletes dead branches",
-    events: "Pull requests", perms: "contents: write",
-    notes: ["Never touches forks or protected branches (main, develop, release…)"],
-    ghEvents: ["schedule"], actionsPerms: {"contents": "write", "pull-requests": "read"}, requiredEnv: ["REPO"] },
-  { name: "conventional-pr-check", emoji: "✍️", type: "webhook", port: 8105, accent: "#a371f7",
-    desc: "Makes sure every pull request title follows the conventional format like 'fix: crash on startup' or 'feat: dark mode'. Keeps your history readable and your changelogs automatic.", category: "Pull requests", title: "Keeps PR titles tidy",
-    events: "Pull requests", perms: "statuses: write, pull-requests: write",
-    notes: ["Make it a required check in branch protection to block merges"],
-    ghEvents: ["pull_request"], actionsPerms: {"pull-requests": "read", "statuses": "write"}, requiredEnv: [] },
-  { name: "reviewer-assigner", emoji: "👀", type: "webhook", port: 8106, accent: "#58a6ff",
-    desc: "Checks which files a pull request changes and asks the right people to review the code.", category: "Pull requests", title: "Finds the right reviewers",
-    events: "Pull requests", perms: "pull-requests: write",
-    notes: ["Configure path prefixes in reviewers.json", "Never assigns the PR author"],
-    ghEvents: ["pull_request"], actionsPerms: {"contents": "read", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "duplicate-issue-hunter", emoji: "🔍", type: "webhook", port: 8107, accent: "#f85149",
-    desc: "Comments on new issues with links to similar reports so maintainers can decide whether to close a duplicate.", category: "Issues", title: "Finds possible duplicate issues",
-    events: "Issues", perms: "issues: write",
-    notes: ["Only fires on 2+ keyword overlap — vague issues stay quiet"],
-    ghEvents: ["issues"], actionsPerms: {"issues": "write"}, requiredEnv: [] },
-  { name: "todo-tracker", emoji: "📝", type: "webhook", port: 8108, accent: "#3fb950",
-    desc: "Watches for new TODO and FIXME comments in the code and opens a tracking issue for each one, so they don't rot in the codebase forgotten. Closes the issue when the TODO is removed.", category: "Repository hygiene", title: "Never forgets a TODO",
-    events: "Push", perms: "issues: write, contents: read",
-    notes: ["Dedupes by content hash — no duplicates from merges"],
-    ghEvents: ["push"], actionsPerms: {"contents": "read", "issues": "write"}, requiredEnv: [] },
-  { name: "merge-conflict-detector", emoji: "⚔️", type: "webhook", port: 8109, accent: "#d29922",
-    desc: "Warns you the moment a pull request can no longer merge cleanly because the main branch moved on. Flips the warning to resolved when you fix it.", category: "Pull requests", title: "Warns about merge conflicts",
-    events: "Push", perms: "pull-requests: read, issues: write",
-    notes: ["Retries once after 3s — GitHub computes mergeability async"],
-    ghEvents: ["push", "pull_request"], actionsPerms: {"issues": "write", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "auto-merger", emoji: "🚀", type: "webhook", port: 8110, accent: "#a371f7",
-    desc: "Merges pull requests automatically once they're approved and all checks pass. No more sitting around waiting to click the green button.", category: "Pull requests", title: "Merges when everything passes",
-    events: "Pull requests, Check runs, Check suites, Status", perms: "pull-requests: write, contents: write",
-    notes: ["Repos without CI count as green", "Create the automerge label first"],
-    ghEvents: ["pull_request", "check_run"], actionsPerms: {"checks": "read", "contents": "write", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "repo-digest", emoji: "📊", type: "cron", port: 8111, accent: "#39c5cf",
-    desc: "Posts a weekly issue with merged pull requests, opened and closed issues, and top contributors.", category: "Community & planning", title: "Posts a weekly repository summary",
-    events: "None — runs every 7 days", perms: "issues: write",
-    notes: ["Requires REPO=owner/name env var"],
-    ghEvents: ["schedule"], actionsPerms: {"contents": "read", "issues": "write"}, requiredEnv: ["REPO"] },
-  { name: "pr-template-checker", emoji: "📋", type: "webhook", port: 8112, accent: "#58a6ff",
-    desc: "Checks that pull request authors actually filled in the template instead of leaving the placeholder text. Reminds them politely if they didn't.", category: "Pull requests", title: "Makes people fill in the form",
-    events: "Pull requests", perms: "issues: write",
-    notes: ["REQUIRED_SECTIONS env var, e.g. 'summary,test plan'"],
-    ghEvents: ["pull_request"], actionsPerms: {"issues": "write", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "release-drafter", emoji: "🏷️", type: "webhook", port: 8113, accent: "#3fb950",
-    desc: "Keeps a draft release up to date as pull requests merge, grouped by change type. When it's time to ship, your release notes are already written.", category: "Releases & CI", title: "Writes your release notes",
-    events: "Pull requests", perms: "contents: write, pull-requests: read",
-    notes: ["Groups entries by conventional-commit prefix", "Publish the draft whenever you cut a release"],
-    ghEvents: ["push"], actionsPerms: {"contents": "write", "pull-requests": "read"}, requiredEnv: [] },
-  { name: "keyword-issue-labeler", emoji: "🏷", type: "webhook", port: 8114, accent: "#f85149",
-    desc: "Reads new issues and labels them based on what they mention — 'crash' gets the bug label, 'feature request' gets enhancement. Instant triage with zero effort.", category: "Issues", title: "Labels issues instantly",
-    events: "Issues", perms: "issues: write",
-    notes: ["Configurable keyword → label map in labels.json", "Ships with sensible defaults"],
-    ghEvents: ["issues"], actionsPerms: {"issues": "write"}, requiredEnv: [] },
-  { name: "ci-failure-commenter", emoji: "💥", type: "webhook", port: 8115, accent: "#d29922",
-    desc: "When CI fails on a pull request, this bot posts a compact comment explaining what broke, with links to the logs. Updates the same comment when it goes green again.", category: "Releases & CI", title: "Explains why CI failed",
-    events: "Check runs, Check suites", perms: "checks: read, issues: write",
-    notes: ["Collapses repeat failures into one updated comment"],
-    ghEvents: ["check_run", "check_suite"], actionsPerms: {"checks": "read", "issues": "write"}, requiredEnv: [] },
-  { name: "pr-aging-bot", emoji: "⏳", type: "cron", port: 8116, accent: "#e3b341",
-    desc: "Flags pull requests that have been sitting open too long without review. Old PRs die in silence; this makes them visible.", category: "Pull requests", title: "Flags abandoned pull requests",
-    events: "none (scheduled)", perms: "pulls: read, issues: write",
-    notes: ["Skips drafts by default (SKIP_DRAFTS=false to include)", "Only writes when a PR crosses a tier boundary", "Run nightly as a GitHub Action or crontab"],
-    ghEvents: ["schedule"], actionsPerms: {"issues": "write", "pull-requests": "write"}, requiredEnv: ["REPO"] },
-  { name: "review-reminder", emoji: "🔔", type: "cron", port: 8117, accent: "#a371f7",
-    desc: "Tags requested reviewers in a comment when a pull request has been waiting too long for review.", category: "Pull requests", title: "Reminds reviewers about waiting PRs",
-    events: "none (scheduled)", perms: "pull-requests: write",
-    notes: ["REMIND_AFTER_HOURS configures the wait (default 24)", "Tracks reminders via managed comment markers"],
-    ghEvents: ["schedule"], actionsPerms: {"pull-requests": "write"}, requiredEnv: ["REPO"] },
-  { name: "issue-triage-reminder", emoji: "🧭", type: "cron", port: 8118, accent: "#39c5cf",
-    desc: "Reminds maintainers about new issues that nobody has labeled or answered. Nothing slips through the cracks.", category: "Issues", title: "Nothing slips through cracks",
-    events: "none (scheduled)", perms: "issues: write",
-    notes: ["GRACE_HOURS configures the grace period (default 24)", "Self-cleaning: label removed when a human triages"],
-    ghEvents: ["schedule"], actionsPerms: {"issues": "write"}, requiredEnv: ["REPO"] },
-  { name: "changelog-checker", emoji: "📋", type: "webhook", port: 8119, accent: "#3fb950",
-    desc: "Reminds authors to update the changelog when their pull request changes user-facing behavior. No more forgotten entries at release time.", category: "Pull requests", title: "Reminds you to update the changelog",
-    events: "Pull requests", perms: "statuses: write, pulls: read",
-    notes: ["CHANGELOG_FILE and SKIP_LABEL are configurable", "Re-evaluates when labels change"],
-    ghEvents: ["pull_request"], actionsPerms: {"contents": "read", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "license-header-checker", emoji: "⚖️", type: "webhook", port: 8120, accent: "#58a6ff",
-    desc: "Checks that new source files carry the project's license header. Keeps you compliant without manual review.", category: "Pull requests", title: "Checks license headers",
-    events: "Pull requests", perms: "statuses: write, pulls: read, issues: write",
-    notes: ["HEADER_TEXT and SOURCE_EXTENSIONS configurable", "Only checks newly added files, not existing ones"],
-    ghEvents: ["pull_request"], actionsPerms: {"contents": "read", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "pr-path-labeler", emoji: "🗂", type: "webhook", port: 8121, accent: "#d29922",
-    desc: "Labels pull requests by which part of the codebase they touch — frontend, backend, docs — so you can filter work by area.", category: "Pull requests", title: "Labels by codebase area",
-    events: "Pull requests", perms: "pulls: read, issues: write",
-    notes: ["Optional path-labels.json for explicit prefix→label mapping", "Never invents labels — only applies ones that already exist"],
-    ghEvents: ["pull_request"], actionsPerms: {"issues": "write", "pull-requests": "read"}, requiredEnv: [] },
-  { name: "contributor-milestones", emoji: "🏆", type: "webhook", port: 8122, accent: "#f85149",
-    desc: "Celebrates contributors when they hit milestones — first PR merged, tenth, fiftieth. Small celebrations keep people coming back.", category: "Community & planning", title: "Celebrates your contributors",
-    events: "Pull requests (closed)", perms: "pulls: read, issues: write",
-    notes: ["Recognition drives repeat contribution", "Bot accounts are ignored"],
-    ghEvents: ["pull_request"], actionsPerms: {"issues": "write", "pull-requests": "read"}, requiredEnv: [] },
-  { name: "breaking-change-guard", emoji: "💔", type: "webhook", port: 8123, accent: "#f85149",
-    desc: "Flags pull requests that look like they break existing behavior, so they get extra scrutiny before merging.", category: "Pull requests", title: "Guards against breaking changes",
-    events: "Pull requests", perms: "statuses: write, pulls: read, issues: write",
-    notes: ["Detects feat!: titles and BREAKING CHANGE footers", "Re-checks on label changes so acknowledgment flips it green"],
-    ghEvents: ["pull_request"], actionsPerms: {"contents": "read", "pull-requests": "write"}, requiredEnv: [] },
-  { name: "release-reminder", emoji: "🚀", type: "cron", port: 8124, accent: "#3fb950",
-    desc: "Nags you when lots of unreleased work has piled up on the main branch. A gentle push to actually ship.", category: "Releases & CI", title: "Reminds you to ship",
-    events: "none (scheduled)", perms: "contents: read, issues: write",
-    notes: ["THRESHOLD_COMMITS sets the trigger (default 20)", "Updates one managed issue instead of spamming"],
-    ghEvents: ["schedule"], actionsPerms: {"contents": "read", "issues": "write"}, requiredEnv: ["REPO"] },
-  { name: "docs-link-checker", emoji: "🔗", type: "cron", port: 8125, accent: "#39c5cf",
-    desc: "Checks links in your documentation and README, and reports the dead ones. Nothing embarrasses like a 404 in the getting-started guide.", category: "Repository hygiene", title: "Finds dead doc links",
-    events: "none (scheduled)", perms: "contents: read, issues: write",
-    notes: ["Concurrent link checking with per-URL caching", "HEAD-then-GET fallback for picky servers"],
-    ghEvents: ["schedule"], actionsPerms: {"contents": "read", "issues": "write"}, requiredEnv: ["REPO"] },
-  { name: "issue-form-validator", emoji: "📝", type: "webhook", port: 8127, accent: "#e3b341",
-    desc: "Makes sure new issues follow your template — a bug report without steps to reproduce gets a friendly request to fill it in properly.", category: "Issues", title: "Enforces the issue template",
-    events: "Issues", perms: "issues: write",
-    notes: ["REQUIRED_SECTIONS configures which headings must be filled", "Rejects placeholder content, not just empty sections"],
-    ghEvents: ["issues"], actionsPerms: {"issues": "write"}, requiredEnv: [] },
-  { name: "flaky-test-tracker", emoji: "🎲", type: "webhook", port: 8129, accent: "#d29922",
-    desc: "Notices when the same test fails intermittently across runs and files a tracking issue. Flaky tests stop being invisible.", category: "Releases & CI", title: "Hunts flaky tests",
-    events: "Check runs", perms: "checks: read, issues: write",
-    notes: ["FLAKE_THRESHOLD controls sensitivity (default 3)", "State persisted in flaky-state.json"],
-    ghEvents: ["check_run"], actionsPerms: {"checks": "read", "issues": "write"}, requiredEnv: [] },
-  { name: "discussion-triage-bot", emoji: "💬", type: "cron", port: 8131, accent: "#39c5cf",
-    desc: "Flags discussions that have been sitting unanswered. Questions from your community deserve replies.", category: "Community & planning", title: "Flags unanswered questions",
-    events: "none (scheduled)", perms: "discussions: read, issues: write",
-    notes: ["Uses the GraphQL API — discussions aren't in REST", "Verified live against github-bot-store itself"],
-    ghEvents: ["schedule"], actionsPerms: {"contents": "read", "issues": "write"}, requiredEnv: ["REPO"] },
-  { name: "project-board-sync", emoji: "🗃", type: "webhook", port: 8132, accent: "#e3b341",
-    desc: "Keeps your GitHub project board in sync automatically — new issues and PRs land on the board, status follows the work.", category: "Community & planning", title: "Keeps boards in sync",
-    events: "Issues, pull requests", perms: "issues: read, pulls: read, projects: write",
-    notes: ["Assigned work moves to In Progress, closed/merged to Done", "GraphQL-powered; degrades gracefully if the board has no Status field"],
-    ghEvents: ["issues", "pull_request"], actionsPerms: {"issues": "read", "pull-requests": "read"}, requiredEnv: ["PROJECT_OWNER", "PROJECT_NUMBER"] },
-  { name: "default-branch-ci-watchdog", emoji: "🛠️", type: "cron", port: 8133, accent: "#d29922",
-    desc: "Opens an issue when a workflow fails on the default branch and closes it after a successful retry or a newer passing run.", category: "Releases & CI", title: "Alerts you when the main branch breaks",
-    events: "Checks default-branch push runs every hour", perms: "actions: read, issues: write",
-    notes: ["Set CI_WORKFLOW to the workflow filename, such as ci.yml", "Keeps one open alert per workflow and skips canceled runs", "GitHub Actions builds from a reviewed source commit"],
-    ghEvents: ["schedule"], actionsPerms: {"actions": "read", "issues": "write"}, requiredEnv: ["REPO", "CI_WORKFLOW"], sourceOnly: true, schedule: "17 * * * *" },
-
-];
-
-// ---------- gallery ----------
-const CATEGORIES = [
-  { id: "Releases & CI" },
-  { id: "Issues" },
-  { id: "Pull requests" },
-  { id: "Repository hygiene", label: "Project cleanup" },
-  { id: "Community & planning" },
-];
-
-const sectionsRoot = document.getElementById("sections");
-const catnav = document.getElementById("catnav");
-const modal = document.getElementById("modal");
-const modalContent = document.getElementById("modal-content");
-const emptyMsg = document.getElementById("empty");
-const resultCount = document.getElementById("result-count");
-const search = document.getElementById("search");
-const permission = document.getElementById("permfilter");
-const permissionOptions = document.getElementById("permission-options");
-const activeFilter = document.getElementById("active-filter");
-const catalogToggle = document.getElementById("catalog-toggle");
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-let showAll = location.hash.startsWith("#cat-");
-
-if (!("closedBy" in HTMLDialogElement.prototype)) {
-  let pressedOutside = false;
-  const isBackdrop = event => {
-    const bounds = modal.getBoundingClientRect();
-    return event.clientX < bounds.left || event.clientX > bounds.right ||
-      event.clientY < bounds.top || event.clientY > bounds.bottom;
-  };
-  modal.addEventListener("pointerdown", event => { pressedOutside = isBackdrop(event); });
-  modal.addEventListener("pointerup", event => {
-    if (pressedOutside && isBackdrop(event)) modal.close();
-    pressedOutside = false;
-  });
-}
-
-const groups = CATEGORIES.map(cat => {
-  const id = "cat-" + cat.id.replace(/[^a-z]/gi, "").toLowerCase();
-  const label = cat.label || cat.id;
-  const link = document.createElement("a");
-  link.href = "#" + id;
-  link.innerHTML = `${label} <span class="count"></span>`;
-  catnav.appendChild(link);
-
-  const section = document.createElement("section");
-  section.className = "catsection";
-  section.id = id;
-  section.innerHTML = `
-    <div class="cathead">
-      <h3 class="cat-title">${label}</h3>
-    </div>
-    <div class="grid"></div>`;
-  sectionsRoot.appendChild(section);
-
-  const bots = BOTS.filter(bot => (bot.category || "Community & planning") === cat.id);
-  const grid = section.querySelector(".grid");
-  const cards = bots.map(bot => {
-    const card = document.createElement("article");
-    card.className = "card";
-    card.style.setProperty("--card-accent", bot.accent);
-    card.innerHTML = `
-      <div class="top">
-        <div class="badge" aria-hidden="true">${bot.emoji}</div>
-        <div>
-          <h4 class="bottitle"><a href="bots/${bot.name}.html">${bot.title || bot.name}</a></h4>
-          <p class="botname">${bot.name}</p>
-        </div>
-      </div>
-      <p class="description">${bot.desc}</p>
-      <div class="meta">
-        <span class="tag">${bot.type === "cron" ? "Scheduled" : "Runs on events"}</span>
-        <button class="card-action" data-bot="${bot.name}" type="button" aria-haspopup="dialog" aria-label="Set up ${bot.name}">Set up <span aria-hidden="true">↗</span></button>
-      </div>`;
-    card.querySelector("button").onclick = () => openModal(bot);
-    grid.appendChild(card);
-    const permissions = Object.entries(bot.actionsPerms).map(([scope, access]) => `${scope}: ${access}`);
-    return { card, name: bot.name, permissions, text: `${bot.name} ${bot.title || ""} ${bot.desc} ${cat.id} ${label}`.toLowerCase().replaceAll("-", " ") };
-  });
-  return { section, link, cards, linkCount: link.querySelector(".count") };
-});
-
-function markCategory() {
-  for (const { link } of groups) {
-    if (link.hash === location.hash) link.setAttribute("aria-current", "location");
-    else link.removeAttribute("aria-current");
-  }
-}
-window.addEventListener("hashchange", markCategory);
-markCategory();
-
-function render() {
-  const terms = search.value.toLowerCase().split(/[\s-]+/).filter(Boolean);
-  const perm = permission.value;
-  const searching = terms.length > 0 || Boolean(perm);
-  const starterView = !showAll && !searching;
-  sectionsRoot.toggleAttribute("data-starters", starterView);
-  catalogToggle.hidden = searching;
-  catalogToggle.textContent = showAll ? "Show starter bots" : `Show all ${BOTS.length} bots`;
-  activeFilter.hidden = !perm;
-  let shown = 0;
-  for (const { section, link, cards, linkCount } of groups) {
-    let count = 0;
-    for (const { card, name, permissions, text } of cards) {
-      const matchesPermission = !perm || permissions.some(p => p === perm || p.startsWith(perm + ":"));
-      const matches = (!starterView || starterBots.has(name)) && matchesPermission && terms.every(term => text.includes(term));
-      card.hidden = !matches;
-      if (matches) count++;
-    }
-    section.hidden = link.hidden = count === 0;
-    linkCount.textContent = count;
-    shown += count;
-  }
-  emptyMsg.hidden = shown > 0;
-  catnav.parentElement.hidden = starterView || shown === 0;
-  resultCount.textContent = starterView ? "Starter bots" : `${shown} ${shown === 1 ? "bot" : "bots"}`;
-}
-
-search.addEventListener("input", render);
-permission.addEventListener("change", render);
-catalogToggle.onclick = () => {
-  showAll = !showAll;
-  render();
-};
-window.addEventListener("hashchange", () => {
-  if (location.hash.startsWith("#cat-") && !showAll) {
-    showAll = true;
-    render();
-  }
-});
-document.getElementById("clear-filters").onclick = () => {
-  search.value = permission.value = "";
-  permissionOptions.open = false;
-  render();
-  search.focus();
-};
-
-const copyTimers = new WeakMap();
-
-async function copyText(button, value, status, text, disclosure) {
-  clearTimeout(copyTimers.get(button));
-  delete button.dataset.copied;
-  status.textContent = "";
-  try {
-    await navigator.clipboard.writeText(value);
-    button.dataset.copied = "";
-    status.textContent = "Copied to clipboard.";
-    copyTimers.set(button, setTimeout(() => {
-      delete button.dataset.copied;
-      status.textContent = "";
-    }, 2400));
-  } catch {
-    if (disclosure) disclosure.open = true;
-    text.focus({ preventScroll: true });
-    const range = document.createRange();
-    range.selectNodeContents(text);
-    getSelection().removeAllRanges();
-    getSelection().addRange(range);
-    status.textContent = "Copy the selected text manually.";
-    status.scrollIntoView({ block: "nearest" });
-  }
-}
-
-const testActions = {
-  pull_request: "open a pull request",
-  issues: "open a new issue",
-  push: "push a commit",
-  check_run: "run a CI check",
-  check_suite: "run a CI check",
-  issue_comment: "comment on an issue",
-  release: "wait for the next release",
-  discussion: "start a discussion",
-  pull_request_review: "submit a pull request review",
-};
-
-function buildAgentPrompt(bot, workflowPath, yaml) {
-  const setupNotes = {
-    "default-branch-ci-watchdog": "Set CI_WORKFLOW to the filename or ID of the existing CI workflow that runs on pushes to the default branch. Ask me which workflow to watch if the choice is unclear.",
-    "project-board-sync": "Confirm PROJECT_OWNER and PROJECT_NUMBER. Set the token input to reference the GH_PAT Actions secret for Projects v2. Tell me how to add the secret in GitHub if it is missing.",
-  }[bot.name];
-  return [
-    "Set up the " + bot.name + " bot in the GitHub repository open in this workspace.",
-    "",
-    "1. Confirm the target repository and inspect its .github/workflows directory. Update an existing installation of this bot in place. Otherwise create " + workflowPath + " using the YAML below.",
-    "2. Use the repository's conventions while keeping the bot's version pin, required permissions, and intended triggers. Resolve placeholder settings from the repository or ask me for what you cannot infer. Reference secrets by name and keep their values out of files and chat.",
-    ...(setupNotes ? ["   " + setupNotes] : []),
-    "3. Validate the edited workflow with the repository's available checks. Report what you changed, any settings I still need to add, and how I can confirm the bot's expected behavior after the workflow reaches the default branch.",
-    "Leave the change ready for review. Push changes or trigger a live run only if I ask.",
-    "",
-    "Workflow YAML",
-    "",
-    yaml,
-  ].join("\n");
-}
-
-function openModal(bot) {
-  const workflowPath = `.github/workflows/${bot.name}.yml`;
-  const settings = bot.requiredEnv.filter(key => key !== "REPO");
-  const actionsConfig = buildConfig(bot, "actions");
-  const firstEvent = testActions[bot.ghEvents[0]];
-  const next = bot.ghEvents.includes("schedule")
-    ? "Commit to your default branch, then select <strong>Run workflow</strong> in Actions."
-    : `Commit to your default branch, then ${firstEvent || "trigger an event listed in the workflow"}.`;
-  const setupDetail = bot.sourceOnly
-    ? "Set <code>CI_WORKFLOW</code> to the workflow you want to watch, such as <code>ci.yml</code>."
-    : settings.length ? `Set ${settings.map(key => `<code>${key}</code>`).join(", ")} for your repo.` : "";
-  modalContent.innerHTML = `
-    <header class="mhead">
-      <h1 id="modal-title">Set up <code>${bot.name}</code></h1>
-      <form method="dialog"><button id="close" class="btn" aria-label="Close setup">×</button></form>
-    </header>
-    <div class="mmain">
-      <p class="desc">${bot.desc}</p>
-      <section class="modal-setup agent-setup" aria-labelledby="agent-setup-title">
-        <div class="workflow-file">
-          <div>
-            <h2 id="agent-setup-title">Install with a coding agent</h2>
-            <p>Paste the prompt into an agent with access to your repo.</p>
-          </div>
-          <button class="btn primary" id="modal-agent-copy" type="button" autofocus>Copy AI prompt</button>
-        </div>
-        <p class="copy-status" id="agent-copy-status" role="status"></p>
-        <details class="config-preview" id="agent-preview">
-          <summary>Preview prompt</summary>
-          <pre tabindex="-1" aria-label="Coding agent setup prompt"></pre>
-        </details>
-      </section>
-      <details class="manual-setup">
-        <summary><span>Set up manually</span><span class="manual-method">GitHub Actions</span></summary>
-        <section class="modal-setup" aria-labelledby="modal-setup-title">
-          <div class="workflow-file">
-            <div>
-              <h2 id="modal-setup-title">GitHub Actions</h2>
-              <code>${workflowPath}</code>
-            </div>
-            <button class="btn" id="modal-copy" type="button">Copy workflow</button>
-          </div>
-          <p class="copy-status" id="copy-status" role="status"></p>
-          <ol class="setup-steps">
-            <li>Paste the workflow into the file above in your repository.</li>
-            ${setupDetail ? `<li>${setupDetail}</li>` : ""}
-            <li>${next}</li>
-          </ol>
-          <details class="config-preview" id="action-preview">
-            <summary>View workflow YAML</summary>
-            <pre id="modal-config" tabindex="-1" aria-label="GitHub Actions workflow"></pre>
-          </details>
-        </section>
-      </details>
-      <div class="setup-links">
-        <a id="modal-self-host" href="#generator?bot=${bot.name}&mode=binary">Self-host this bot</a>
-        <a href="bots/${bot.name}.html">Bot details</a>
-      </div>
-    </div>`;
-  const preview = modalContent.querySelector("#action-preview");
-  const workflow = preview.querySelector("pre");
-  workflow.textContent = actionsConfig;
-  const copy = modalContent.querySelector("#modal-copy");
-  const status = modalContent.querySelector("#copy-status");
-  copy.onclick = () => copyText(copy, actionsConfig, status, workflow, preview);
-  const agent = modalContent.querySelector("#modal-agent-copy");
-  const agentStatus = modalContent.querySelector("#agent-copy-status");
-  const agentPreview = modalContent.querySelector("#agent-preview");
-  const promptText = agentPreview.querySelector("pre");
-  promptText.textContent = buildAgentPrompt(bot, workflowPath, actionsConfig);
-  agent.onclick = () => copyText(agent, promptText.textContent, agentStatus, promptText, agentPreview);
-  modalContent.querySelector("#modal-self-host").onclick = event => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    history.pushState(null, "", event.currentTarget.hash);
-    modal.close();
-    openLinkedGenerator();
-    generator.querySelector("summary").focus({ preventScroll: true });
-  };
-  modal.dataset.bot = bot.name;
-  modal.showModal();
-  modal.scrollTop = 0;
-}
-
-const examples = {
-  ci: ["Workflow run #91", "CI failed on the default branch", "The test job failed after a push to main.", "Opened an issue", "Links to run #91", "default-branch-ci-watchdog"],
-  issue: ["New issue #482", "Crash when uploading large files", "An older issue reports the same upload crash.", "Commented with a possible duplicate", "Issue #318", "duplicate-issue-hunter"],
-  review: ["Pull request #128", "Add bulk CSV export", "A requested review is still pending after 24 hours.", "Posted a review reminder", "Pull request #128", "review-reminder"],
-};
-const starterBots = new Set(Object.values(examples).map(example => example[5]));
-const exampleButtons = [...document.querySelectorAll("[data-example]")];
-const exampleFields = ["event", "title", "detail", "action", "label", "bot"]
-  .map(key => document.getElementById("example-" + key));
-let example = examples.ci;
-for (const button of exampleButtons) {
-  button.onclick = () => {
-    example = examples[button.dataset.example];
-    for (const choice of exampleButtons) choice.setAttribute("aria-pressed", String(choice === button));
-    exampleFields.forEach((field, index) => { field.textContent = example[index]; });
-    if (!reducedMotion.matches) {
-      document.querySelector(".demo-feed").animate([{ opacity: .65 }, { opacity: 1 }], { duration: 150 });
-    }
-  };
-}
-document.getElementById("example-setup").onclick = () => openModal(BOTS.find(bot => bot.name === example[5]));
-
-render();
-
-// ---------- config generator ----------
-const genbot = document.getElementById("genbot");
-const genmode = document.getElementById("genmode");
-const genout = document.getElementById("genout");
-for (const b of BOTS) {
-  const o = document.createElement("option");
-  o.value = b.name;
-  o.textContent = `${b.emoji} ${b.name}`;
-  genbot.appendChild(o);
-}
-function buildConfig(bot, mode) {
-  const isCron = bot.type === "cron";
-  const settings = bot.requiredEnv.filter(key => key !== "REPO")
-    .map(key => [key, key === "CI_WORKFLOW" ? "ci.yml" : "change-me"]);
-  let out = "";
-  if (mode === "binary") {
-    const archive = `${bot.name}-linux-amd64.tar.gz`;
-    const program = bot.sourceOnly ? bot.name : `${bot.name}-linux-amd64`;
-    const envLines = [
-      "export GITHUB_TOKEN_FILE=/run/secrets/github_token",
-      isCron ? "export REPO=owner/repo" : "export WEBHOOK_SECRET_FILE=/run/secrets/webhook_secret",
-      ...settings.map(([key, value]) => `export ${key}=${value}`),
-      "export ALLOWED_REPOS=owner/repo",
-      "export SPOOL_DIR=/var/lib/ghbot",
-    ];
-    const prepare = bot.sourceOnly
-      ? `# 1. build from source with Go
-git clone https://github.com/sanketpatel32/github-bot-store
-cd github-bot-store
-go build -o ${program} ./bots/${bot.name}`
-      : `# 1. download the archive AND its checksums, then verify before extracting
-curl -fsSLO https://github.com/sanketpatel32/github-bot-store/releases/latest/download/${archive}
-curl -fsSLO https://github.com/sanketpatel32/github-bot-store/releases/latest/download/checksums.txt
-grep "${archive}$" checksums.txt | sha256sum -c - && tar xzf ${archive}`;
-    out = `${prepare}
-
-# 2. configure — exported so the bot process inherits them
-${envLines.join("\n")}
-
-# 3. run — see deploy/systemd-example.service for a hardened unit
-./${program}`;
-  } else if (mode === "docker") {
-    out = `# docker-compose.yml — save exactly as written; the build context is the
-# repository root, so clone first: git clone https://github.com/sanketpatel32/github-bot-store
-services:
-  ${bot.name}:
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile
-      args: { BOT: ${bot.name} }
-    environment:
-      GITHUB_TOKEN: \${GITHUB_TOKEN}
-${isCron ? "      REPO: owner/repo\n" : "      WEBHOOK_SECRET: \${WEBHOOK_SECRET}\n"}${settings.map(([key, value]) => `      ${key}: ${value}\n`).join("")}      PORT: "${bot.port}"
-      SPOOL_DIR: /spool
-    volumes:
-      - spool-data:/spool
-    ports: [ "${bot.port}:${bot.port}" ]
-    restart: unless-stopped
-
-volumes:
-  spool-data:`;
-  } else {
-    const triggers = bot.ghEvents.map(e =>
-      e === "schedule" ? `  schedule: [ { cron: "${bot.schedule || "17 3 * * *"}" } ]\n  workflow_dispatch: {}` : `  ${e}: {}`).join("\n");
-    const perms = Object.entries(bot.actionsPerms).map(([k, v]) => `  ${k}: ${v}`).join("\n");
-    out = `# .github/workflows/${bot.name}.yml${bot.sourceOnly ? " — builds from reviewed source" : " — zero servers, zero Go toolchain"}
-name: ${bot.name}
-on:
-${triggers}
-permissions:
-${perms}
-${bot.schedule ? 'concurrency: { group: "${{ github.workflow }}" }\n' : ""}${bot.sourceOnly ? `env:
-  # Update this pin only after reviewing the new Bot Store source commit.
-  BOT_STORE_COMMIT: "d8d09c9531f9b019e6700f0b748ae1524571c315"
-` : ""}jobs:
-  run:
-    runs-on: ubuntu-latest
-    steps:
-${bot.sourceOnly ? `      - name: Fetch reviewed Bot Store source
-        shell: bash
-        run: |
-          if [[ ! "$BOT_STORE_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
-            echo "Set BOT_STORE_COMMIT to a reviewed 40-character commit SHA." >&2
-            exit 1
-          fi
-          git init --quiet
-          git fetch --quiet --depth=1 https://github.com/sanketpatel32/github-bot-store.git "$BOT_STORE_COMMIT"
-          git checkout --quiet --detach FETCH_HEAD
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: false
-      - run: go run ./bots/${bot.name}
-        env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-${isCron ? "          REPO: ${{ github.repository }}\n" : ""}          # Set CI_WORKFLOW to the workflow filename or a quoted numeric ID.
-${settings.map(([key, value]) => `          ${key}: "${value}"`).join("\n")}` : `      - uses: sanketpatel32/github-bot-store@v0.1.1
-        with:
-          bot: ${bot.name}
-          token: \${{ secrets.GITHUB_TOKEN }}
-          env_config: |
-${isCron ? "            REPO=\${{ github.repository }}\n" : ""}${bot.requiredEnv.filter(e => e !== "REPO").map(e => `            ${e}=change-me\n`).join("")}`}`;
-    if (bot.name === "project-board-sync") {
-      out += "\n\n# NOTE: Projects v2 mutations need a classic PAT or GitHub App token —\n# secrets.GITHUB_TOKEN cannot manage projects. Store a PAT as GH_PAT and use it instead.";
-    }
-  }
-  return out;
-}
-function renderGen() {
-  const bot = BOTS.find(b => b.name === genbot.value) || BOTS[0];
-  genmode.querySelector('[value="binary"]').textContent = bot.sourceOnly ? "Build from source" : "Self-hosted executable";
-  document.getElementById("generator-help").hidden = genmode.value === "actions";
-  const out = buildConfig(bot, genmode.value);
-  genout.textContent = out;
-}
-genbot.onchange = renderGen;
-genmode.onchange = renderGen;
-const genCopy = document.getElementById("gencopy");
-genCopy.onclick = () => copyText(genCopy, genout.textContent, document.getElementById("genstatus"), genout);
-const generator = document.getElementById("generator");
-function openLinkedGenerator() {
-  const [section, query] = location.hash.split("?", 2);
-  if (section !== "#generator") return;
-  generator.open = true;
-  if (!query) return;
-  const params = new URLSearchParams(query);
-  const bot = params.get("bot");
-  const mode = params.get("mode");
-  if (BOTS.some(entry => entry.name === bot)) genbot.value = bot;
-  if (["actions", "binary", "docker"].includes(mode)) genmode.value = mode;
-  renderGen();
-  generator.scrollIntoView();
-}
-window.addEventListener("hashchange", openLinkedGenerator);
-openLinkedGenerator();
-renderGen();
-
-function openLinkedSetup() {
-  const linkedBot = BOTS.find(bot => location.hash === "#setup/" + bot.name);
-  if (modal.open) {
-    if (linkedBot?.name === modal.dataset.bot) return;
-    modal.close();
-  }
-  if (!linkedBot) return;
-  if (!starterBots.has(linkedBot.name)) {
-    showAll = true;
-    render();
-  }
-  const cardTrigger = document.querySelector(`[data-bot="${linkedBot.name}"]`);
-  const trigger = cardTrigger.closest("[hidden]") ? search : cardTrigger;
-  trigger.focus({ preventScroll: true });
-  openModal(linkedBot);
-}
-modal.addEventListener("close", () => {
-  if (modal.open || location.hash !== `#setup/${modal.dataset.bot}`) return;
-  history.replaceState(null, "", "#gallery");
-  document.activeElement.scrollIntoView({ block: "nearest" });
-});
-window.addEventListener("hashchange", openLinkedSetup);
-openLinkedSetup();
-
-</script>
+</dialog>
+<dialog id="modal" aria-labelledby="modal-title" closedby="any">
+  <form method="dialog" class="dialog-head"><h1 id="modal-title"></h1><button aria-label="Close setup" class="icon-btn"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></form>
+  <div class="dialog-body" id="setup"></div>
+</dialog>
+<dialog id="about" aria-labelledby="about-title" closedby="any">
+  <form class="dialog-head" method="dialog"><h1 id="about-title">How the check works</h1><button aria-label="Close check details" class="icon-btn"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></form>
+  <div class="dialog-body">
+    <p>The check reads public GitHub activity in your browser. It never asks for a token or makes changes. If you enable workflow inspection, it reads up to 12 Actions files on the default branch. File and issue bodies stay out of saved reports. For private repositories, use <strong>Run locally</strong> and import the report.</p>
+    <h2>What gets checked</h2>
+    <p>Up to 100 of the least recently updated open issues and pull requests, plus the 100 most recently updated for larger queues. It compares the latest release, checks 100 recent default-branch push runs and looks for matching workflows. For open PRs it matches up to 100 recent PR runs to current commits and verifies up to three review timelines. The local checker can cover larger queues.</p>
+    <h2>How findings are selected</h2>
+    <p>Broken builds and priority work at risk of closure come first. Maintenance items follow, then optional conventions. The rules use bot defaults. A matching workflow name alone cannot confirm that a bot is active.</p>
+    <div id="rules"></div>
+  </div>
+</dialog>
+<footer class="container"><a href="https://github.com/sanketpatel32/github-bot-store">GitHub Bot Store <svg aria-hidden="true" class="icon"><use href="#i-out"/></svg></a><button type="button" class="text-btn" id="explain" aria-haspopup="dialog">How the check works</button></footer>
+<script type="application/json" id="example">{"version":1,"repo":"sanketpatel32/github-bot-store","branch":"main","checked":"2026-12-27T22:52:09.295Z","archived":false,"private":false,"issuesEnabled":true,"issues":15,"pulls":0,"runs":100,"release":{"tag":"v0.1.1","ahead":4},"coverage":{"total":15,"reviews":null,"workflows":8,"workflowFiles":8,"requests":14,"partial":false,"full":false},"warnings":[],"findings":[{"key":"protected","items":[{"kind":"issues","number":97,"title":"[P1] Checks workflow never runs for GitHub Actions CI completion","detail":"[P1] · stale","severity":1},{"kind":"issues","number":98,"title":"[P1] PR automation cannot write labels, comments or statuses on fork contributions","detail":"[P1] · stale","severity":1},{"kind":"issues","number":140,"title":"[P1] Finish repository-scoped bot policies with a versioned configuration file and strict validation","detail":"[P1] · stale","severity":1},{"kind":"issues","number":141,"title":"[P2] Finish the optional multi-bot gateway with one webhook and isolated per-bot configuration","detail":"[P2] · stale","severity":2}]},{"key":"reminders","items":[{"kind":"issues","number":155,"title":"Release reminder: 37 unreleased commits (6 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":154,"title":"Release reminder: 37 unreleased commits (5 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":152,"title":"Release reminder: 37 unreleased commits (3 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":151,"title":"Release reminder: 37 unreleased commits (2 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":150,"title":"Release reminder: 37 unreleased commits (2 days)","detail":"Recorded threshold · 10 commits","threshold":10},{"kind":"issues","number":149,"title":"Release reminder: 37 unreleased commits (1 days)","detail":"Recorded threshold · 10 commits","threshold":10}]},{"key":"ciEvents","items":[{"kind":"workflows","number":429928953,"title":"bots-checks.yml","line":26,"bots":["ci-failure-commenter","flaky-test-tracker","auto-merger"],"detail":"External checks only · 3 bots"}]},{"key":"forkWrites","items":[{"kind":"workflows","number":429928965,"title":"bots-pr.yml","line":27,"bots":["pr-size-labeler","pr-template-checker","conventional-pr-check","reviewer-assigner","pr-path-labeler","breaking-change-guard","changelog-checker","license-header-checker","first-touch-welcomer","contributor-milestones"],"detail":"pull_request with write permissions · 10 bots"}]}],"installations":[{"bot":"default-branch-ci-watchdog","file":"default-branch-ci-watchdog.yml","number":438124178,"active":true,"confirmed":true},{"bot":"ci-failure-commenter","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"auto-merger","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"flaky-test-tracker","file":"bots-checks.yml","number":429928953,"active":true,"confirmed":true},{"bot":"stale-bot","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"pr-aging-bot","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"issue-triage-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"release-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"review-reminder","file":"bots-cron.yml","number":429928957,"active":true,"confirmed":true},{"bot":"first-touch-welcomer","file":"bots-issues.yml","number":429928961,"active":true,"confirmed":true},{"bot":"pr-size-labeler","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"conventional-pr-check","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"pr-template-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"first-touch-welcomer","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"auto-merger","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"reviewer-assigner","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"pr-path-labeler","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"changelog-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"license-header-checker","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"breaking-change-guard","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true},{"bot":"contributor-milestones","file":"bots-pr.yml","number":429928965,"active":true,"confirmed":true}]}</script>
 </body>
 </html>

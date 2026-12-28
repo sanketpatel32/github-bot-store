@@ -14,9 +14,10 @@ export GITHUB_TOKEN=... WEBHOOK_SECRET=...
 
 - URL: `http://your-server:8109/webhook`
 - Events: **Push**
-- Permissions: `pull-requests: read`, `issues: write` (PR comments are issue comments)
+- Permissions: `pull-requests: write`
 
 ## Notes
 
-- GitHub computes mergeability asynchronously; the bot retries once after 3s per PR.
-- Only scans pushes to the default branch.
+- Checks open PRs whose base or head matches the branch that received a push. Set the push filter to include the branches you want to monitor.
+- GitHub computes mergeability asynchronously. The bot tries up to three times and leaves the current warning alone if the result is unknown.
+- One comment follows each PR through conflict and recovery.

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"strings"
 
@@ -55,16 +56,16 @@ func protectedByPattern(branch string, patterns []string) bool {
 	return false
 }
 
-// branchInUseByOtherPR returns true if another open PR uses this branch as head.
+// Keep branches that are either the head or base of another open PR.
 func branchInUseByOtherPR(client *ghbot.Client, repo, branch string, mergedPRNumber int) bool {
-	items, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open&head=%s", repo, branch))
+	owner, _, ok := strings.Cut(repo, "/")
+	if !ok || owner == "" || branch == "" {
+		return true
+	}
+	items, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open&head=%s", repo, url.QueryEscape(owner+":"+branch)))
 	if err != nil {
-		// head filter needs owner:branch sometimes; fall back to scanning
-		items, err = client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open", repo))
-		if err != nil {
-			log.Printf("open pr scan: %v — treating branch as in use", err)
-			return true
-		}
+		log.Printf("open PR lookup failed, keeping branch: %v", err)
+		return true
 	}
 	for _, raw := range items {
 		var pr struct {
@@ -73,14 +74,15 @@ func branchInUseByOtherPR(client *ghbot.Client, repo, branch string, mergedPRNum
 				Ref string `json:"ref"`
 			} `json:"head"`
 		}
-		if json.Unmarshal(raw, &pr) != nil {
-			continue
+		if json.Unmarshal(raw, &pr) != nil || pr.Number < 1 || pr.Head.Ref == "" {
+			return true
 		}
 		if pr.Head.Ref == branch && pr.Number != mergedPRNumber {
 			return true
 		}
 	}
-	return false
+	bases, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls?state=open&base=%s", repo, url.QueryEscape(branch)))
+	return err != nil || len(bases) > 0
 }
 
 func main() {
@@ -110,7 +112,7 @@ func main() {
 		head := ev.PR.Head
 		branch := head.Ref
 
-		if head.Repo.Fork || head.Repo.FullName != ev.Repo.FullName {
+		if branch == "" || head.SHA == "" || ev.Repo.DefaultBranch == "" || head.Repo.Fork || head.Repo.FullName != ev.Repo.FullName {
 			log.Printf("skip fork branch %s", branch)
 			return
 		}
@@ -123,16 +125,21 @@ func main() {
 			return
 		}
 
+		if branchInUseByOtherPR(client, ev.Repo.FullName, branch, 0) {
+			log.Printf("keeping branch %s because another PR may use it", branch)
+			return
+		}
+
 		// confirm the branch tip is still exactly the merged head — if someone
 		// pushed after merge, the branch may carry unmerged work now
 		body, err := client.Do("GET",
-			fmt.Sprintf("/repos/%s/branches/%s", ev.Repo.FullName, branch), nil)
+			fmt.Sprintf("/repos/%s/branches/%s", ev.Repo.FullName, url.PathEscape(branch)), nil)
 		if err != nil {
 			log.Printf("branch %s lookup failed (already gone?): %v", branch, err)
 			return
 		}
 		var info struct {
-			Protected bool `json:"protected"`
+			Protected *bool `json:"protected"`
 			Commit    struct {
 				SHA string `json:"sha"`
 			} `json:"commit"`
@@ -140,25 +147,21 @@ func main() {
 		if json.Unmarshal(body, &info) != nil {
 			return
 		}
-		if info.Protected {
+		if info.Protected == nil || *info.Protected {
 			log.Printf("skip protected branch %s", branch)
 			return
 		}
 		if info.Commit.SHA != head.SHA {
-			log.Printf("skip %s — tip moved past merged head (%s != %s)", branch,
-				info.Commit.SHA[:7], head.SHA[:7])
+			log.Printf("skip %s — tip moved past merged head (%.7s != %.7s)", branch, info.Commit.SHA, head.SHA)
 			return
 		}
-		if branchInUseByOtherPR(client, ev.Repo.FullName, branch, 0) {
-			log.Printf("skip %s — still used by another open PR", branch)
-			return
-		}
-
-		_, err = client.Do("DELETE", "/repos/"+ev.Repo.FullName+"/git/refs/heads/"+branch, nil)
+		_, err = client.DoOnce("DELETE", "/repos/"+ev.Repo.FullName+"/git/refs/heads/"+url.PathEscape(branch), nil)
 		if err != nil {
 			log.Printf("delete %s: %v", branch, err)
 			return
 		}
-		log.Printf("deleted merged branch %s", branch)
+		if os.Getenv("DRY_RUN") != "true" {
+			log.Printf("deleted merged branch %s", branch)
+		}
 	})
 }

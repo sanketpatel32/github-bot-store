@@ -16,8 +16,8 @@ type PREvent struct {
 	Action string `json:"action"`
 	Number int    `json:"number"`
 	PR     struct {
-		Title  string `json:"title"`
-		Labels []struct {
+		ChangedFiles int `json:"changed_files"`
+		Labels       []struct {
 			Name string `json:"name"`
 		} `json:"labels"`
 		Head struct {
@@ -72,21 +72,15 @@ func main() {
 			}
 		}
 
-		files, err := client.GetAll(fmt.Sprintf("/repos/%s/pulls/%d/files", ev.Repo.FullName, ev.Number))
+		files, err := client.PullFiles(ev.Repo.FullName, ev.Number, ev.PR.ChangedFiles)
 		if err != nil {
 			log.Printf("files: %v", err)
 			return
 		}
 		target := changelogFile()
 		found := false
-		for _, raw := range files {
-			var f struct {
-				Filename string `json:"filename"`
-			}
-			if json.Unmarshal(raw, &f) != nil {
-				continue
-			}
-			if strings.EqualFold(f.Filename, target) {
+		for _, f := range files {
+			if f.Status != "removed" && strings.EqualFold(f.Filename, target) {
 				found = true
 				break
 			}

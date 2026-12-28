@@ -58,7 +58,7 @@
   }
  ],
  "GET /repos/example/demo/issues/7/labels": [],
- "GET /repos/example/demo/labels/size": {
+ "GET /repos/example/demo/labels/size/XL": {
   "name": "size/XL"
  },
  "GET /rate_limit": {

@@ -14,10 +14,12 @@ export GITHUB_TOKEN=... WEBHOOK_SECRET=...
 
 - URL: `http://your-server:8104/webhook`
 - Events: **Pull requests**
-- Permissions: `contents: write`
+- Permissions: `contents: write`, `pull-requests: read`
 
 ## Safety rails
 
 - Never touches fork branches
 - Never touches `main`, `master`, `develop`, `dev`, `release`, `staging`, `production`, or the repo's default branch
-- Only fires on merged PRs, not merely closed ones
+- Requires a merged PR and a branch still at the merged head commit.
+- Keeps branches used as the head or base of another open PR. If the lookup fails, the branch stays in place.
+- Use `DRY_RUN=true` to preview deletions.

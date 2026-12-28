@@ -1,0 +1,4 @@
+# Keep gofmt and POSIX scripts consistent in Windows checkouts.
+*.go text eol=lf
+*.sh text eol=lf
+*.woff2 binary

@@ -1,63 +1,46 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>project-board-sync — github-bot-store</title>
-<meta name="description" content="Keeps your GitHub project board in sync automatically — new issues and PRs land on the board, status follows the work.">
-<meta property="og:title" content="project-board-sync — a tiny self-hosted GitHub bot">
-<meta property="og:description" content="Keeps your GitHub project board in sync automatically — new issues and PRs land on the board, status follows the work.">
+<title>Project board sync · Repo Triage</title>
+<meta name="description" content="Adds issues and pull requests to a GitHub project and updates their status on assignment or closure.">
+<meta property="og:title" content="Project board sync · Repo Triage">
+<meta property="og:description" content="Adds issues and pull requests to a GitHub project and updates their status on assignment or closure.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sanketpatel32.github.io/github-bot-store/bots/project-board-sync.html">
-<meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#0b111b">
 <link rel="canonical" href="https://sanketpatel32.github.io/github-bot-store/bots/project-board-sync.html">
-<link rel="stylesheet" href="../site.css?v=workbench">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../site.css">
+<script src="../theme.js"></script>
 </head>
 <body>
-<nav class="site-nav" aria-label="Site navigation">
-  <div class="container">
-    <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">&gt;_</span> GitHub Bot Store</a>
-    <div class="navlinks">
-      <a class="gh-btn" href="https://github.com/sanketpatel32/github-bot-store">GitHub</a>
-    </div>
+<a class="skip-link" href="#details">Skip to bot details</a>
+<header class="site-nav">
+  <nav class="container" aria-label="Main">
+    <a class="brand" href="../index.html"><img src="../mark.svg" alt="" width="30" height="30">Repo Triage</a>
+    <a class="nav-end" href="../index.html#gallery">Bot library</a>
+  </nav>
+</header>
+<main id="details" class="container detail">
+  <a href="../index.html#gallery">← All bots</a>
+  <p class="eyebrow">Community &amp; planning</p>
+  <h1>Project board sync</h1>
+  <p class="intro">Adds issues and pull requests to a GitHub project and updates their status on assignment or closure.</p>
+  <div class="actions">
+    <a class="btn primary" href="../index.html#setup/project-board-sync">Configure bot</a>
+    <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/project-board-sync">Source and README ↗</a>
   </div>
-</nav>
-<main class="container detail">
-  <a class="detail-back" href="../#gallery">← Back to bot catalog</a>
-  <header class="detail-hero">
-    <div class="badge" aria-hidden="true">🗃</div>
-    <p class="botname">project-board-sync</p>
-    <h1>Keeps boards in sync</h1>
-    <p>Keeps your GitHub project board in sync automatically — new issues and PRs land on the board, status follows the work.</p>
-    <div class="cta-row">
-      <a class="btn primary" href="../#setup/project-board-sync">Set up this bot <span aria-hidden="true">↗</span></a>
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/tree/main/bots/project-board-sync">Source and README</a>
-    </div>
-  </header>
   <dl>
     <div><dt>Events</dt><dd>Issues, pull requests</dd></div>
-    <div><dt>Permissions</dt><dd><code>issues: read, pulls: read, projects: write</code></dd></div>
-    <div><dt>Port</dt><dd><code>8132</code></dd></div>
+    <div><dt>Token permissions</dt><dd><code>issues: read, pull-requests: read, projects: write</code></dd></div>
+    <div><dt>Self-hosted port</dt><dd><code>8132</code></dd></div>
   </dl>
-  <section class="detail-section">
-    <h2>Behavior</h2>
-    <ul><li>Assigned work moves to In Progress, closed/merged to Done</li><li>GraphQL-powered; degrades gracefully if the board has no Status field</li></ul>
-  </section>
-  <section class="detail-section">
-    <h2>Self-hosting</h2>
-    <p>Linux binaries are available for amd64 and arm64 with checksums.</p>
-    <div class="cta-row">
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/releases/latest">Download binaries</a>
-      <a class="btn" href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">Deployment guide</a>
-    </div>
-  </section>
+  <h2>Before you enable it</h2>
+  <ul><li>The project token needs Projects write access in addition to repository read access.</li></ul>
+  <h2>Self-hosting</h2>
+  <p>The setup ZIP includes source for this bot. Choose Docker Compose or build locally with Go 1.25 or later. The <a href="https://github.com/sanketpatel32/github-bot-store/blob/main/docs/deploying-bots.md#self-host">deployment guide</a> covers credentials and first-run checks.</p>
+  <a class="btn" href="../index.html#generator?bot=project-board-sync&amp;mode=binary">Set up on a server</a>
 </main>
-<footer>
-  <div class="container footer-inner">
-    <span>GitHub Bot Store · MIT licensed</span>
-    <a href="https://github.com/sanketpatel32/github-bot-store">Source on GitHub</a>
-  </div>
-</footer>
 </body>
 </html>

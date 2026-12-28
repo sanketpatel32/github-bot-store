@@ -1,34 +1,27 @@
-# stale-bot
+# Stale cleanup
 
-Marks issues and PRs inactive for 30 days as `stale`, then closes them 7 days later if nothing happens. Any activity resets the clock.
+This scheduled bot marks inactive issues or PRs and posts a warning. It requires a recorded warning, a current stale label and a fresh check for activity before closing anything. An item with a stale label and no saved warning is left for review.
 
-This one is **cron-style**, not webhook-driven — it polls the repo on an interval.
+The [setup ZIP](../../docs/index.html#setup/stale-bot) starts in dry-run mode, limits each sweep to ten items and leaves issues open. This repository also uses warnings only. Existing standalone installations keep their previous defaults.
 
-## Setup
+## Standalone settings
 
-```bash
-go build -o stale-bot ./bots/stale-bot
-export GITHUB_TOKEN=... REPO=owner/repo
-./stale-bot   # listens on :8103 (health only)
-```
-
-## Configuration
-
-| Env var | Default | Description |
-|---------|---------|-------------|
-| `REPO` | — (required) | `owner/repo` to sweep |
-| `STALE_DAYS` | 30 | Days idle before the stale label (1–365) |
-| `CLOSE_AFTER_DAYS` | 7 | Days after stale before closing (1–90) |
-| `SWEEP_INTERVAL_HOURS` | 12 | How often to check (1–168) |
-| `EXEMPT_LABELS` | — | Comma-separated extra exempt labels (`pinned` always exempt) |
-| `EXEMPT_ASSIGNED` | false | Skip issues/PRs with assignees |
-| `EXEMPT_MILESTONE` | false | Skip issues/PRs with a milestone |
+| Environment variable | Standalone default | Behavior |
+| --- | --- | --- |
+| `REPO` | Required | Repository in owner/repo form |
+| `STALE_DAYS` | 30 | Days without activity, 1–365 |
+| `CLOSE_AFTER_DAYS` | 7 | Set 0 for warnings only, or 1–90 days to allow closure |
+| `MAX_ITEMS_PER_RUN` | Unlimited | Optional cap of 1–1,000 affected items |
+| `SWEEP_INTERVAL_HOURS` | 12 | Hours between sweeps, 1–168 |
+| `EXEMPT_LABELS` | None | Additional labels. The pinned label always protects the item. |
+| `EXEMPT_TITLE_PREFIXES` | None | Comma-separated prefixes, such as `[P0],[P1],[P2]` |
+| `EXEMPT_PRS` | false | Skip all PRs |
 | `EXEMPT_DRAFT_PRS` | true | Skip draft PRs |
-| `DRY_RUN` | false | Log actions without writing to GitHub (preview mode) |
+| `EXEMPT_BOTS` | false | Skip bot authors |
+| `EXEMPT_ASSIGNED` | false | Skip assigned items |
+| `EXEMPT_MILESTONE` | false | Skip items with milestones |
+| `DRY_RUN` | false | Preview decisions without changing GitHub or the timer file |
 
-Invalid numeric values (zero, negative, malformed) are rejected at startup with a helpful error.
+Store `stale-state.json` on persistent storage or set `STATE_FILE` to another path. New activity, removal of the stale label or an exemption cancels the timer. Turning closure back on after a warning-only run requires a new warning and a full grace period. Do not reuse one state file across unrelated instances.
 
-## Notes
-
-- No webhook needed — just needs network access to api.github.com.
-- Exempt pinned/high-priority items by keeping them active, or extend the bot to skip a label like `pinned`.
+Build with `go build -o stale-bot ./bots/stale-bot`. Follow [self-hosting](../../docs/deploying-bots.md#self-host) for credentials. The health endpoint listens on port 8103. No webhook is needed.

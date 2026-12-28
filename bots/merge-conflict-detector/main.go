@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"strings"
 	"time"
 
@@ -53,9 +54,10 @@ func main() {
 		// feature branch must re-evaluate promptly, not wait for the next
 		// base-branch push (#128)
 		seen := map[int]bool{}
+		owner, _, _ := strings.Cut(ev.Repo.FullName, "/")
 		queries := []string{
-			fmt.Sprintf("/repos/%s/pulls?state=open&base=%s", ev.Repo.FullName, branch),
-			fmt.Sprintf("/repos/%s/pulls?state=open&head=%s", ev.Repo.FullName, branch),
+			fmt.Sprintf("/repos/%s/pulls?state=open&base=%s", ev.Repo.FullName, url.QueryEscape(branch)),
+			fmt.Sprintf("/repos/%s/pulls?state=open&head=%s", ev.Repo.FullName, url.QueryEscape(owner+":"+branch)),
 		}
 		for _, q := range queries {
 			rawPRs, err := client.GetAll(q)
@@ -88,44 +90,20 @@ func checkOne(client *ghbot.Client, repo string, number int, branch string) {
 		if mergeable != nil {
 			break
 		}
-		time.Sleep(time.Duration(attempt+1) * 2 * time.Second)
+		if attempt < 2 {
+			time.Sleep(time.Duration(attempt+1) * 2 * time.Second)
+		}
 	}
 	if mergeable == nil {
 		log.Printf("PR #%d mergeability unknown after retries — skipping", number)
 		return
 	}
 
-	conflicted := !*mergeable
-	existing := findWarningComment(client, repo, number)
-
-	switch {
-	case conflicted && existing == 0:
-		// clean -> conflicted transition: post the one warning
-		body := marker + "\n" + fmt.Sprintf(
-			"⚠️ This PR now **conflicts with `%s`** after the latest push. "+
-				"Please rebase or merge the base branch to resolve it.", branch)
-		if err := client.Comment(repo, number, body); err != nil {
-			log.Printf("comment: %v", err)
-			return
-		}
-		log.Printf("PR #%d newly conflicted", number)
-	case conflicted && existing != 0:
-		if commentIsResolved(client, repo, existing) {
-			// it conflicts AGAIN — a comment saying "resolved" while the PR
-			// is conflicted is worse than no comment (#128)
-			client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, existing),
-				map[string]string{"body": marker + "\n" + fmt.Sprintf(
-					"⚠️ This PR **conflicts with `%s`** again. Please rebase or merge the base branch to resolve it.", branch)})
-			log.Printf("PR #%d re-conflicted — warning reactivated", number)
-			return
-		}
-		log.Printf("PR #%d still conflicted (no repeat spam)", number)
-	case !conflicted && existing != 0:
-		// conflict resolved — mark the same comment resolved
-		client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, existing),
-			map[string]string{"body": marker + "\n✅ Conflicts resolved — this PR merges cleanly again."})
-		log.Printf("PR #%d conflict resolved", number)
+	body := marker + "\nConflicts resolved. This PR can merge cleanly again."
+	if !*mergeable {
+		body = marker + "\n" + fmt.Sprintf("This PR conflicts with the base branch %s. Rebase or merge the base branch to resolve the conflict.", strings.ReplaceAll(branch, "@", "@\u200b"))
 	}
+	client.ManageComment(repo, number, marker, body, !*mergeable)
 }
 
 func fetchMergeable(client *ghbot.Client, repo string, number int) *bool {
@@ -140,41 +118,4 @@ func fetchMergeable(client *ghbot.Client, repo string, number int) *bool {
 		return nil
 	}
 	return pr.Mergeable
-}
-
-// commentIsResolved reports whether the managed comment currently shows the
-// resolved state rather than the active warning.
-func commentIsResolved(client *ghbot.Client, repo string, id int64) bool {
-	body, err := client.Do("GET", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, id), nil)
-	if err != nil {
-		return false
-	}
-	var c struct {
-		Body string `json:"body"`
-	}
-	if json.Unmarshal(body, &c) != nil {
-		return false
-	}
-	return strings.Contains(c.Body, "✅")
-}
-
-func findWarningComment(client *ghbot.Client, repo string, number int) int64 {
-	body, err := client.Do("GET",
-		fmt.Sprintf("/repos/%s/issues/%d/comments?per_page=100", repo, number), nil)
-	if err != nil {
-		return 0
-	}
-	var comments []struct {
-		ID   int64  `json:"id"`
-		Body string `json:"body"`
-	}
-	if json.Unmarshal(body, &comments) != nil {
-		return 0
-	}
-	for _, c := range comments {
-		if strings.Contains(c.Body, marker) {
-			return c.ID
-		}
-	}
-	return 0
 }

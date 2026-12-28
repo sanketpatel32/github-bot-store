@@ -121,40 +121,9 @@ scan:
 		sb.WriteString("\n_This issue updates itself on each sweep._")
 	}
 
-	// upsert managed issue via REST
-	existing := findManaged(client, repo, marker)
-	if stale == 0 {
-		if existing != 0 {
-			client.Comment(repo, existing, "All caught up — closing.")
-			client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, existing),
-				map[string]string{"state": "closed"})
-		}
-		return
+	if err := client.TrackIssue(repo, "discussions", title, sb.String(), stale == 0); err != nil {
+		log.Printf("update tracking issue: %v", err)
 	}
-	if existing != 0 {
-		client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/%d", repo, existing),
-			map[string]string{"title": title, "body": sb.String()})
-	} else {
-		client.Do("POST", fmt.Sprintf("/repos/%s/issues", repo),
-			map[string]any{"title": title, "body": sb.String(), "labels": []string{"discussions"}})
-	}
-}
-
-func findManaged(client *ghbot.Client, repo, marker string) int {
-	body, err := client.Do("GET", fmt.Sprintf(
-		"/search/issues?q=repo:%s+type:issue+state:open+in:body+%s&per_page=1", repo, marker), nil)
-	if err != nil {
-		return 0
-	}
-	var result struct {
-		Items []struct {
-			Number int `json:"number"`
-		} `json:"items"`
-	}
-	if json.Unmarshal(body, &result) != nil || len(result.Items) == 0 {
-		return 0
-	}
-	return result.Items[0].Number
 }
 
 func main() {

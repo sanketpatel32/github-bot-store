@@ -156,7 +156,7 @@ func main() {
 			// leaving the comment contradicting the label confused reporters (#112)
 			client.Do("DELETE", fmt.Sprintf("/repos/%s/issues/%d/labels/invalid-issue",
 				ev.Repo.FullName, ev.Issue.Number), nil)
-			resolveComment(client, ev.Repo.FullName, ev.Issue.Number)
+			client.ManageComment(ev.Repo.FullName, ev.Issue.Number, marker, marker+"\n✅ Template feedback resolved.", false)
 			log.Printf("issue #%d: valid", ev.Issue.Number)
 			return
 		}
@@ -168,50 +168,7 @@ func main() {
 			sb.WriteString("- " + p + "\n")
 		}
 		sb.WriteString("\nPlease edit your issue to fill in the missing sections — it helps maintainers triage much faster.")
-		upsert(client, ev.Repo.FullName, ev.Issue.Number, sb.String())
+		client.ManageComment(ev.Repo.FullName, ev.Issue.Number, marker, sb.String(), true)
 		log.Printf("issue #%d: %d template problems", ev.Issue.Number, len(problems))
 	})
-}
-
-func upsert(client *ghbot.Client, repo string, number int, body string) {
-	comments, err := client.GetAll(fmt.Sprintf("/repos/%s/issues/%d/comments", repo, number))
-	if err == nil {
-		for _, raw := range comments {
-			var c struct {
-				ID   int    `json:"id"`
-				Body string `json:"body"`
-			}
-			if json.Unmarshal(raw, &c) != nil {
-				continue
-			}
-			if strings.Contains(c.Body, marker) {
-				client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, c.ID),
-					map[string]string{"body": body})
-				return
-			}
-		}
-	}
-	client.Comment(repo, number, body)
-}
-
-// resolveComment marks the managed feedback comment resolved so an edited,
-// now-valid issue no longer displays stale error text (#112).
-func resolveComment(client *ghbot.Client, repo string, number int) {
-	comments, err := client.GetAll(fmt.Sprintf("/repos/%s/issues/%d/comments", repo, number))
-	if err != nil {
-		return
-	}
-	for _, raw := range comments {
-		var c struct {
-			ID   int    `json:"id"`
-			Body string `json:"body"`
-		}
-		if json.Unmarshal(raw, &c) != nil {
-			continue
-		}
-		if strings.Contains(c.Body, marker) && !strings.Contains(c.Body, "✅") {
-			client.Do("PATCH", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, c.ID),
-				map[string]string{"body": marker + "\n✅ Template feedback resolved — thanks for updating the issue!"})
-		}
-	}
 }

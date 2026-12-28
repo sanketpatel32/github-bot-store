@@ -6,4 +6,4 @@ Celebrates merged-PR milestones — first merge welcome, then shout-outs at 5/10
 |---|---|---|
 | `PORT` | 8122 | webhook port |
 
-Events: pull_request (closed) · Permissions: pulls: read, issues: write
+Events: pull_request (closed) · Permissions: pull-requests: write

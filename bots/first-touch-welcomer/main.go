@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/sanketpatel32/github-bot-store/shared/ghbot"
 )
@@ -72,7 +73,7 @@ func main() {
 			return
 		}
 
-		if association == "OWNER" || association == "MEMBER" || association == "COLLABORATOR" {
+		if login == "" || strings.HasSuffix(login, "[bot]") || association == "OWNER" || association == "MEMBER" || association == "COLLABORATOR" {
 			return
 		}
 		// GitHub computes first-time contribution itself (#24):

@@ -173,3 +173,44 @@ func TestGraphQLErrorsRecordAPIFailureExceptNotFound(t *testing.T) {
 		t.Errorf("NOT_FOUND recorded %d API failures, want still 1 — GitHub answered, it did not fail", got)
 	}
 }
+
+func TestLongRateLimitStopsSubsequentRequests(t *testing.T) {
+	calls := make(chan string, 8)
+	c := localClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls <- r.URL.Path
+		w.Header().Set("Retry-After", "3600")
+		http.Error(w, "try later", http.StatusForbidden)
+	})
+	if _, err := c.Do("GET", "/first", nil); err == nil {
+		t.Fatal("accepted rate limit response")
+	}
+	if _, err := c.Do("GET", "/second", nil); err == nil || !strings.Contains(err.Error(), "Retry after") {
+		t.Fatalf("expected a cooldown, got %v", err)
+	}
+	if _, err := c.GraphQL("query { viewer { login } }", nil); err == nil {
+		t.Fatal("GraphQL ignored the client's cooldown")
+	}
+	if len(calls) != 1 || <-calls != "/first" {
+		t.Fatal("requests escaped cooldown")
+	}
+}
+
+func TestRateLimitReset(t *testing.T) {
+	now := time.Unix(1700000000, 0)
+	h := http.Header{}
+	h.Set("X-RateLimit-Reset", "1700000120")
+	if wait := cooldown(h, now).Sub(now); wait != 120*time.Second {
+		t.Fatal(wait)
+	}
+	h.Set("Retry-After", "12")
+	if wait := cooldown(h, now).Sub(now); wait != 12*time.Second {
+		t.Fatal(wait)
+	}
+	h.Set("Retry-After", now.UTC().Add(4*time.Second).Format(http.TimeFormat))
+	if wait := cooldown(h, now).Sub(now); wait != 4*time.Second {
+		t.Fatal(wait)
+	}
+	if wait := cooldown(nil, now).Sub(now); wait != time.Minute {
+		t.Fatal(wait)
+	}
+}

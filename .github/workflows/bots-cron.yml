@@ -2,111 +2,135 @@ name: bots — scheduled
 
 on:
   schedule:
-    - cron: "17 3 * * *" # daily 03:17 UTC
+    - cron: "17 3 * * *"
   workflow_dispatch: {}
 
-permissions:
-  issues: write
-  contents: write
-  pull-requests: write
+concurrency:
+  group: bots-scheduled
+
+permissions: {}
 
 jobs:
   stale-bot:
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - &trusted-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - &go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26"
-          cache: true
-      - name: restore stale state
-        uses: actions/cache@v4
+          cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: stale-state.json
-          key: stale-bot-state-${{ github.run_id }}
+          key: stale-bot-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: stale-bot-state-
       - run: go run ./bots/stale-bot
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          MAX_ITEMS_PER_RUN: "10"
           REPO: ${{ github.repository }}
           EXEMPT_ASSIGNED: "true"
+          EXEMPT_MILESTONE: "true"
+          EXEMPT_BOTS: "true"
+          CLOSE_AFTER_DAYS: "0"
+          EXEMPT_TITLE_PREFIXES: "[P0],[P1],[P2]"
 
   repo-digest:
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/repo-digest
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
 
   pr-aging-bot:
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/pr-aging-bot
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          MAX_ITEMS_PER_RUN: "10"
           REPO: ${{ github.repository }}
 
   issue-triage-reminder:
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/issue-triage-reminder
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          MAX_ITEMS_PER_RUN: "10"
           REPO: ${{ github.repository }}
           GRACE_HOURS: "1"
 
   release-reminder:
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/release-reminder
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           THRESHOLD_COMMITS: "10"
 
   review-reminder:
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/review-reminder
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          MAX_ITEMS_PER_RUN: "10"
           REPO: ${{ github.repository }}
 
   docs-link-checker:
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
+      - *trusted-source
+      - *go
       - run: go run ./bots/docs-link-checker
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
