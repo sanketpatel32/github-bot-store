@@ -382,6 +382,30 @@ test("comparisons label absence without claiming a resolution and restrict the t
   assert.throws(()=>check.compare(before,{...after,repo:"other/repo"}));
 });
 
+test("Markdown keeps earlier workflow lines and bot references on the checked revision", () => {
+  const html = readFileSync(require.resolve("../docs/index.html"),"utf8");
+  const before = check.validate(JSON.parse(html.match(/id="example">(.+)<\/script>/)[1]));
+  const after = check.validate({...before,revision:undefined,branch:"next",findings:[],installations:[]});
+  const diff = check.markdown(after,before);
+  const files = before.findings.flatMap(g=>g.items).filter(i=>i.kind==="workflows");
+  assert.ok(files.length);
+  for (const item of files) assert.ok(diff.includes(check.url(before,item)));
+  const first = check.installed(before,"protected")[0];
+  assert.ok(check.markdown(before).includes(`/blob/${before.revision}/.github/workflows/${first.file}`));
+  assert.ok(check.markdown({...before,revision:undefined}).includes(`/actions/workflows/${first.file}`));
+});
+
+test("Markdown can compare a previous release against missing or changed release data",async () => {
+  const after = await check.scan("demo/team",mock([],[]),now);
+  const release = {tag:"build/1",ahead:23};
+  const before = check.validate({...after,checked:daysAgo(1),release,findings:check.inspect([],[],now,release)});
+  for (const current of [null,{tag:"v2",ahead:1}]) {
+    const text = check.markdown({...after,release:current},before);
+    assert.match(text,/No longer seen .*\/compare\/build%2F1\.\.\.trunk/);
+    if (current) assert.match(text,/\/compare\/v2\.\.\.trunk/);
+  }
+});
+
 test("imports reject malformed references, duplicated groups and forged workflow URLs",async () => {
   const report = await check.scan("demo/team",mock([issue(1)],[]),now);
   assert.throws(()=>check.validate({...report,findings:[...report.findings,...report.findings]}));

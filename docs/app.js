@@ -84,12 +84,9 @@ $("start-over").onclick = startOver;
 function timestamp(checked) {
   return new Date(checked).toLocaleString("en-GB", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit", timeZoneName:"short", timeZone:"UTC"});
 }
-function workflowURL(file) {
-  if (report.revision) return `https://github.com/${report.repo}/blob/${report.revision}/.github/workflows/${encodeURIComponent(file)}`;
-  return "https://github.com/" + report.repo + "/actions/workflows/" + encodeURIComponent(file);
-}
 function flowLink(flow) {
-  return `<a class="flow" href="${esc(workflowURL(flow.file))}" target="_blank" rel="noreferrer">${esc(flow.file)} ${icon("out")}</a>`;
+  const target = Triage.url(report,{kind:"workflows",title:flow.file});
+  return `<a class="flow" href="${esc(target)}" target="_blank" rel="noreferrer">${esc(flow.file)} ${icon("out")}</a>`;
 }
 function changeList(previous) {
   const {added, absent} = Triage.compare(previous,report);
